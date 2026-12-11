@@ -27,7 +27,9 @@ export function describePending(p: Pending, data: Data, server: Data): string {
   let what = '';
   switch (p.sheet) {
     case 'meals':
-      what = row.date ? `${mdw(row.date)}${SLOT_NAME[row.slot as Slot] ?? ''} ${dishName(row.dish_id)}${row.leftover === 'TRUE' ? '（残り物）' : ''}` : '';
+      what = row.date
+        ? `${mdw(row.date)}${SLOT_NAME[row.slot as Slot] ?? ''} ${row.eatout === 'TRUE' ? `外食${row.note ? `（${row.note}）` : ''}` : dishName(row.dish_id)}${row.leftover === 'TRUE' ? '（残り物）' : ''}`
+        : '';
       break;
     case 'dishes':
     case 'ingredients':

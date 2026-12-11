@@ -21,6 +21,7 @@ export function DishPicker({
   withWishes = false,
   withLeftover = false,
   submitLabel = '追加する',
+  onEatout,
 }: {
   title: string;
   onPick: (dishId: string, scale: number, opts: { wishId?: string; leftover: boolean }) => void;
@@ -30,12 +31,16 @@ export function DishPicker({
   /** 「残り物として置く」を選べるようにする */
   withLeftover?: boolean;
   submitLabel?: string;
+  /** 渡すと「🍴 外食（材料なし）」を選べる。place はどこで食べるか（空でもよい） */
+  onEatout?: (place: string) => void;
 }) {
   const { data } = useStore();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<Sel>(null);
   const [scale, setScale] = useState(1);
   const [leftover, setLeftover] = useState(false);
+  const [eatout, setEatout] = useState(false);
+  const [place, setPlace] = useState('');
   const t = today();
   const used = useMemo(() => lastUsed(data, t), [data, t]);
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
@@ -68,8 +73,37 @@ export function DishPicker({
     setQ('');
   }
 
+  if (eatout && onEatout) {
+    return (
+      <Sheet title={title} onClose={onClose}>
+        <p className="note">🍴 外食の枠です。材料が無いので買い物リストには入りません。</p>
+        <input
+          className="search"
+          placeholder="どこで食べる？（任意。例：〇〇食堂、実家）"
+          value={place}
+          autoFocus
+          onChange={(e) => setPlace(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && onEatout(place)}
+        />
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn block" onClick={() => setEatout(false)}>
+            料理を選ぶ
+          </button>
+          <button className="btn primary block" onClick={() => onEatout(place)}>
+            外食にする
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet title={title} onClose={onClose}>
+      {onEatout && (
+        <button className="btn block eatoutbtn" onClick={() => setEatout(true)}>
+          🍴 外食にする（材料なし）
+        </button>
+      )}
       <input className="search" placeholder="🔍 料理名で探す・新しく作る" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="picklist">
         {kw && !exact && (

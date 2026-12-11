@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { addEatout, addMeal, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -68,11 +68,12 @@ describe('保存と競合（デモの疑似サーバーで）', () => {
 
   it('保存すると未保存が空になり、updated_at と updated_by が付く', async () => {
     const dish = store.getState().data.dishes[0];
-    addMeal(D, 'dinner', dish.id, 1);
+    const id = addMeal(D, 'dinner', dish.id, 1);
     expect(await store.save()).toBe(true);
     const s = store.getState();
     expect(Object.keys(s.pending)).toHaveLength(0);
-    const m = s.server.meals.find((x) => x.date === D && x.slot === 'dinner')!;
+    // デモの見本は今日の週に入るので、日付ではなく id で探す
+    const m = s.server.meals.find((x) => x.id === id)!;
     expect(m.updated_by).toBe('A');
     expect(m.updated_at).toBeTruthy();
   });
@@ -253,7 +254,7 @@ describe('夕食を 1 日ずつ後ろへ（作れなかった日）', () => {
   const dinners = () => {
     const out: Record<string, string> = {};
     for (const m of store.getState().data.meals.filter((x) => x.slot === 'dinner').sort((a, b) => a.date.localeCompare(b.date) || Number(a.sort) - Number(b.sort))) {
-      out[m.date] = (out[m.date] ? out[m.date] + '+' : '') + m.dish_id + (m.leftover === 'TRUE' ? '(残)' : '');
+      out[m.date] = (out[m.date] ? out[m.date] + '+' : '') + (m.eatout === 'TRUE' ? `外食(${m.note})` : m.dish_id) + (m.leftover === 'TRUE' ? '(残)' : '');
     }
     return out;
   };
@@ -309,10 +310,42 @@ describe('夕食を 1 日ずつ後ろへ（作れなかった日）', () => {
     expect(dinners()).toEqual({ '2026-12-18': 'd_pork', '2026-12-19': 'd_rice' });
   });
 
+  it('外食の日は動かさず飛ばす。外食しか無い日は何もしない', () => {
+    addMeal('2026-12-14', 'dinner', 'd_oyako', 1); // 月
+    addEatout('2026-12-15', 'dinner', '実家'); // 火（外食）
+    addMeal('2026-12-16', 'dinner', 'd_pork', 1); // 水
+    shiftDinners('2026-12-14');
+    expect(dinners()).toEqual({ '2026-12-15': '外食(実家)', '2026-12-16': 'd_oyako', '2026-12-17': 'd_pork' });
+    shiftDinners('2026-12-15');
+    expect(dinners()).toEqual({ '2026-12-15': '外食(実家)', '2026-12-16': 'd_oyako', '2026-12-17': 'd_pork' });
+  });
+
+  it('外食と料理が同じ日なら料理だけ動く。金曜の外食の先はあふれる', () => {
+    addMeal('2026-12-17', 'dinner', 'd_pork', 1); // 木
+    addEatout('2026-12-18', 'dinner', ''); // 金（外食）
+    shiftDinners('2026-12-17');
+    expect(dinners()).toEqual({ '2026-12-18': '外食()' });
+    expect(store.getState().data.wishes.map((w) => w.dish_id)).toEqual(['d_pork']);
+  });
+
   it('夕食が空の日は何もしない', () => {
     addMeal('2026-12-15', 'dinner', 'd_pork', 1);
     shiftDinners('2026-12-14');
     expect(dinners()).toEqual({ '2026-12-15': 'd_pork' });
+  });
+});
+
+describe('外食の枠', () => {
+  it('材料なしで置け、場所をあとから変えられる。朝食に置くといつもの朝食は手で変えた朝食になる', () => {
+    addEatout('2026-12-14', 'dinner', ' 〇〇食堂 ');
+    const e = slotEntries(store.getState().data, '2026-12-14', 'dinner');
+    expect(e.map((x) => [x.dish_id, x.eatout, x.note])).toEqual([['', true, '〇〇食堂']]);
+    setEatoutPlace('2026-12-14', 'dinner', 0, '実家');
+    expect(slotEntries(store.getState().data, '2026-12-14', 'dinner')[0].note).toBe('実家');
+    addEatout('2026-12-15', 'breakfast', 'カフェ');
+    const b = slotEntries(store.getState().data, '2026-12-15', 'breakfast');
+    expect(b.at(-1)?.eatout).toBe(true);
+    expect(b.every((x) => !x.isDefault)).toBe(true);
   });
 });
 

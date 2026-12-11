@@ -90,7 +90,7 @@ export function buildShopping(data: Data, week: string): ShoppingList {
   for (const date of dates) {
     for (const slot of SLOTS) {
       for (const e of slotEntries(data, date, slot)) {
-        if (e.leftover) continue; // 残り物は作った日に買っている
+        if (e.leftover || e.eatout) continue; // 残り物は作った日に買っている。外食は材料なし
         const dish = dishes.get(e.dish_id);
         if (!dish) continue;
         if (!itemsByDish.get(dish.id)?.length && !noItemDishes.includes(dish.name)) noItemDishes.push(dish.name);

@@ -41,6 +41,8 @@ export interface Meal extends Meta {
   scale: string; // 空なら 1
   sort: string;
   leftover?: string; // 'TRUE' なら残り物（買い物リストに入れない）
+  eatout?: string; // 'TRUE' なら外食（dish_id は空）
+  note?: string; // 外食の場所など
 }
 
 export interface Extra extends Meta {
@@ -116,7 +118,7 @@ export const COLUMNS: Record<SheetName, string[]> = {
   ingredients: ['id', 'name', 'section', 'seasoning', 'unit', 'archived', 'updated_at', 'updated_by'],
   dishes: ['id', 'name', 'url', 'memo', 'archived', 'updated_at', 'updated_by'],
   dish_items: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'],
-  meals: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover'],
+  meals: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note'],
   extras: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'],
   checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'],
   settings: ['key', 'value', 'updated_at', 'updated_by'],

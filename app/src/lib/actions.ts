@@ -74,7 +74,7 @@ export function shiftDinners(date: string) {
       const w = data().wishes.find((x) => x.meal_id === m.id);
       remove('meals', m.id);
       if (w) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
-      else if (m.leftover !== 'TRUE') upsert('wishes', { id: newId('wsh'), dish_id: m.dish_id, memo: '', meal_id: '', planned_date: '' });
+      else if (m.leftover !== 'TRUE' && m.eatout !== 'TRUE') upsert('wishes', { id: newId('wsh'), dish_id: m.dish_id, memo: '', meal_id: '', planned_date: '' });
     }
     // 後ろの日から動かす（動かした先が次の移動元と混ざらないように、計画どおりに id で動かす）
     for (const mv of [...plan.moves].reverse()) {
@@ -109,6 +109,25 @@ export function unplanWish(w: Wish) {
     const m = data().meals.find((x) => x.id === w.meal_id);
     if (m) remove('meals', m.id);
     upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+  });
+}
+
+/** 外食の枠を置く（料理なし。place はどこで食べるか） */
+export function addEatout(date: string, slot: Slot, place: string): string {
+  const id = newId('mel');
+  batch(() => {
+    if (slot === 'breakfast') materializeBreakfast(date);
+    const cur = slotEntries(data(), date, slot);
+    const maxSort = cur.reduce((m, e) => Math.max(m, Number(e.meal?.sort || 0)), 0);
+    upsert('meals', { id, date, slot, dish_id: '', scale: '', sort: String(maxSort + 1), eatout: 'TRUE', note: place.trim() });
+  });
+  return id;
+}
+
+export function setEatoutPlace(date: string, slot: Slot, index: number, place: string) {
+  batch(() => {
+    const m = mealAt(date, slot, index);
+    if (m) upsert('meals', { ...m, note: place.trim() });
   });
 }
 

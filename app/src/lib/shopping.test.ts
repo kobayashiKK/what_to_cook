@@ -173,6 +173,16 @@ describe('buildShopping（§5.4）', () => {
     expect(list.noItemDishes).toEqual([]);
   });
 
+  it('外食の枠は買い物リストに入らない（材料なしの注意にも出さない）', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_pork'));
+    d.meals.push({ ...meal('2026-12-14', 'dinner', ''), eatout: 'TRUE', note: '〇〇食堂' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['野菜/玉ねぎ 1/2 個', '肉/豚肉 250 g']);
+    expect(list.noItemDishes).toEqual([]);
+  });
+
   it('「数えない」売り場の物は表示するが、残り・全体の品数に数えない', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'breakfast_default' && s.key !== 'sections');

@@ -67,23 +67,25 @@ export interface SlotEntry {
   meal?: Meal;
   isDefault: boolean;
   leftover: boolean;
+  eatout: boolean;
+  note: string;
 }
 
 export function slotEntries(data: Data, date: string, slot: Slot): SlotEntry[] {
   if (slot === 'breakfast' && !isBreakfastCustom(data, date)) {
-    return breakfastDefault(data).map((b) => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true, leftover: false }));
+    return breakfastDefault(data).map((b) => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true, leftover: false, eatout: false, note: '' }));
   }
   return data.meals
     .filter((m) => m.date === date && m.slot === slot)
     .sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0))
-    .map((m) => ({ dish_id: m.dish_id, scale: parseScale(m.scale), meal: m, isDefault: false, leftover: isTrue(m.leftover) }));
+    .map((m) => ({ dish_id: m.dish_id, scale: parseScale(m.scale), meal: m, isDefault: false, leftover: isTrue(m.leftover), eatout: isTrue(m.eatout), note: m.note ?? '' }));
 }
 
 /** 料理ごとの最後に作った日（today 以前で最も新しい日。残り物は数えない） */
 export function lastUsed(data: Data, today: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const m of data.meals) {
-    if (m.date > today || isTrue(m.leftover)) continue;
+    if (m.date > today || isTrue(m.leftover) || isTrue(m.eatout)) continue;
     const cur = out.get(m.dish_id);
     if (!cur || m.date > cur) out.set(m.dish_id, m.date);
   }
@@ -92,6 +94,7 @@ export function lastUsed(data: Data, today: string): Map<string, string> {
 
 /** 献立や材料で使われているか（使われていれば削除せず archived にする） */
 export function dishInUse(data: Data, dishId: string): boolean {
+  if (!dishId) return false;
   return data.meals.some((m) => m.dish_id === dishId) || breakfastDefault(data).some((b) => b.dish_id === dishId) || data.wishes.some((w) => w.dish_id === dishId);
 }
 
@@ -162,22 +165,30 @@ export interface DinnerShiftPlan {
 
 const dinnersOn = (data: Data, date: string) =>
   data.meals.filter((m) => m.date === date && m.slot === 'dinner').sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+/** 動かす夕食（外食は日にちが決まっているので動かさない） */
+const movableDinners = (data: Data, date: string) => dinnersOn(data, date).filter((m) => !isTrue(m.eatout));
+const isEatoutDay = (data: Data, date: string) => dinnersOn(data, date).some((m) => isTrue(m.eatout));
 
 /**
- * 作れなかった日（date）の夕食から、空いている日の手前までを 1 日ずつ後ろにずらす計画。
- * その週の金曜を越える分は overflow。date の夕食が空なら null。
+ * 作れなかった日（date）の夕食を後ろにずらす計画（設計書 §5.11）。
+ * - 料理は次の日へ。次の日の料理はその次へ…と、夕食が空いている日まで続ける。
+ * - 外食の日は飛ばす（外食も、その日の料理も動かさない）。
+ * - その週の金曜を越える分は overflow。date に動かす料理が無ければ null。
  */
 export function planDinnerShift(data: Data, date: string): DinnerShiftPlan | null {
-  if (!dinnersOn(data, date).length) return null;
+  let carry = movableDinners(data, date);
+  if (!carry.length) return null;
   const friday = addDays(weekStart(date), 6);
-  const chain: string[] = [];
-  for (let d = date; d <= friday && dinnersOn(data, d).length; d = addDays(d, 1)) chain.push(d);
   const moves: DinnerShiftPlan['moves'] = [];
-  let overflow: Meal[] = [];
-  for (const from of chain) {
-    const to = addDays(from, 1);
-    if (to > friday) overflow = dinnersOn(data, from);
-    else moves.push({ from, to, meals: dinnersOn(data, from) });
+  let from = date;
+  for (;;) {
+    let to = addDays(from, 1);
+    while (to <= friday && isEatoutDay(data, to)) to = addDays(to, 1);
+    if (to > friday) return { moves, overflow: carry };
+    moves.push({ from, to, meals: carry });
+    const next = movableDinners(data, to);
+    if (!next.length) return { moves, overflow: [] };
+    carry = next;
+    from = to;
   }
-  return { moves, overflow };
 }

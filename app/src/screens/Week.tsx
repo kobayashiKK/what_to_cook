@@ -3,7 +3,7 @@ import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addMeal, removeMeal, restoreBreakfast, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
+import { addEatout, addMeal, removeMeal, setEatoutPlace, restoreBreakfast, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
@@ -52,13 +52,22 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                   {entries.map((e, i) => (
                     <button
                       key={e.meal?.id ?? `def${i}`}
-                      className={`chip${e.isDefault ? ' def' : ''}${e.leftover ? ' left' : ''}`}
+                      className={`chip${e.isDefault ? ' def' : ''}${e.leftover ? ' left' : ''}${e.eatout ? ' eatout' : ''}`}
                       onClick={() => setMenu({ date, slot, index: i })}
                     >
+                      {e.eatout ? (
+                        <>
+                          🍴 外食
+                          {e.note && <small className="place">{e.note}</small>}
+                        </>
+                      ) : (
+                        <>
                       {e.meal && wishOfMeal(data, e.meal.id) && <span title="食べたいものから">🙋</span>}
                       {e.leftover && <span title="残り物">🍱</span>}
                       {dishName(e.dish_id)}
                       {e.leftover ? <small className="lefttag">残り</small> : e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
+                        </>
+                      )}
                     </button>
                   ))}
                   {isDef && <span className="deflabel">いつもの</span>}
@@ -83,6 +92,10 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           withWishes
           withLeftover
           onClose={() => setAdding(null)}
+          onEatout={(place) => {
+            addEatout(adding.date, adding.slot, place);
+            setAdding(null);
+          }}
           onPick={(dishId, scale, opts) => {
             addMeal(adding.date, adding.slot, dishId, scale, opts);
             setAdding(null);
@@ -139,7 +152,46 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         />
       )}
 
-      {menu && menuEntry && (
+      {menu && menuEntry?.eatout && (
+        <Sheet
+          title={
+            <>
+              {mdw(menu.date)}
+              {SLOT_NAME[menu.slot]}：🍴 外食
+            </>
+          }
+          onClose={() => setMenu(null)}
+        >
+          <p className="note">材料なしの枠です。買い物リストには入りません。「作れなかった」でずらすときも動きません。</p>
+          <div className="field">
+            <label htmlFor="eatout-place">どこで食べる？</label>
+            <input
+              id="eatout-place"
+              className="input"
+              key={menuEntry.meal?.id}
+              defaultValue={menuEntry.note}
+              placeholder="（任意）"
+              onBlur={(e) => e.target.value.trim() !== menuEntry.note && setEatoutPlace(menu.date, menu.slot, menu.index, e.target.value)}
+            />
+          </div>
+          <div className="menu">
+            <button
+              className="danger"
+              onClick={() => {
+                removeMeal(menu.date, menu.slot, menu.index);
+                setMenu(null);
+              }}
+            >
+              この枠から外す
+            </button>
+          </div>
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setMenu(null)}>
+            閉じる
+          </button>
+        </Sheet>
+      )}
+
+      {menu && menuEntry && !menuEntry.eatout && (
         <Sheet
           title={
             <>

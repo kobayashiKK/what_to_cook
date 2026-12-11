@@ -16,8 +16,8 @@ var SHEETS = {
   ingredients: { key: 'id', cols: ['id', 'name', 'section', 'seasoning', 'unit', 'archived', 'updated_at', 'updated_by'] },
   dishes: { key: 'id', cols: ['id', 'name', 'url', 'memo', 'archived', 'updated_at', 'updated_by'] },
   dish_items: { key: 'id', cols: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'] },
-  // leftover：'TRUE' なら残り物（買い物リストに入れない）
-  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover'] },
+  // leftover：'TRUE' なら残り物（買い物リストに入れない）／eatout：'TRUE' なら外食（dish_id は空、note に場所）
+  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note'] },
   extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'] },
   checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'] },
   settings: { key: 'key', cols: ['key', 'value', 'updated_at', 'updated_by'] },
@@ -29,7 +29,7 @@ var SHEETS = {
 var DROPDOWNS = {
   ingredients: { seasoning: ['TRUE', 'FALSE'], archived: ['TRUE', 'FALSE'] },
   dishes: { archived: ['TRUE', 'FALSE'] },
-  meals: { slot: ['breakfast', 'lunch', 'dinner'], leftover: ['TRUE', 'FALSE'] },
+  meals: { slot: ['breakfast', 'lunch', 'dinner'], leftover: ['TRUE', 'FALSE'], eatout: ['TRUE', 'FALSE'] },
   extras: { checked: ['TRUE', 'FALSE'] },
   checks: { checked: ['TRUE', 'FALSE'] },
 };
@@ -110,11 +110,18 @@ function resetToken() {
   showToken();
 }
 
-/** 使っているシートに、新しく増えた列を末尾に足す（既存の列とデータは動かさない） */
-function ensureColumns_(sh, name) {
+/**
+ * 使っているシートに、新しく増えた列を末尾に足す（既存の列とデータは動かさない）。
+ * extra：保存する行に入っていた列名。SHEETS に無くても足す（アプリだけ新しくなったときに値が消えないように）。
+ */
+function ensureColumns_(sh, name, extra) {
   var last = sh.getLastColumn();
   var header = last ? sh.getRange(1, 1, 1, last).getValues()[0].map(cellToString_) : [];
-  var missing = SHEETS[name].cols.filter(function (c) { return header.indexOf(c) < 0; });
+  var want = SHEETS[name].cols.slice();
+  (extra || []).forEach(function (c) {
+    if (/^[a-z][a-z0-9_]*$/.test(c) && want.indexOf(c) < 0) want.push(c);
+  });
+  var missing = want.filter(function (c) { return header.indexOf(c) < 0; });
   if (!missing.length) return header;
   sh.getRange(1, header.length + 1, 1, missing.length).setNumberFormat('@').setValues([missing]).setFontWeight('bold');
   return header.concat(missing);
@@ -312,7 +319,9 @@ function writeChanges_(changes, now, user, tables) {
     var t = tables[name];
     var rows = t.rows.filter(function (r) { return r; });
     // 列が足りなければ足してから書く（足りない列の値が黙って消えないように）
-    t.header = t.header.length ? ensureColumns_(t.sh, name) : SHEETS[name].cols;
+    var keys = {};
+    rows.forEach(function (r) { Object.keys(r).forEach(function (k) { keys[k] = true; }); });
+    t.header = t.header.length ? ensureColumns_(t.sh, name, Object.keys(keys)) : SHEETS[name].cols;
     var header = t.header;
     var values = rows.map(function (r) {
       return header.map(function (h) { return h && r[h] != null ? r[h] : ''; });

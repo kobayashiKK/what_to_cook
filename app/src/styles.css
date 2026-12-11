@@ -168,3 +168,6 @@ textarea.input { min-height: 60px; resize: vertical; }
 
 .btn.on-soft { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .btn.faint { color: #b5b0a5; font-size: 12px; }
+.chip.eatout { background: #fdeee4; color: #8a4b22; }
+.chip .place { font-size: 10px; margin-left: 4px; color: #a8755a; }
+.eatoutbtn { margin-bottom: 10px; }
