@@ -1,7 +1,7 @@
 // 画面から呼ぶ編集操作。どれも store の「未保存の変更」に積むだけで、保存は別。
 
 import { newId } from './ids';
-import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, slotEntries, type BreakfastItem, type Regular } from './model';
+import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
@@ -59,6 +59,30 @@ export function removeMeal(date: string, slot: Slot, index: number) {
     if (!m) return;
     remove('meals', m.id);
     for (const w of data().wishes.filter((x) => x.meal_id === m.id)) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+  });
+}
+
+/**
+ * 作れなかった日の夕食から、空いている日の手前までを 1 日ずつ後ろにずらす（設計書 §5.11）。
+ * 金曜からあふれた料理は食べたいものに戻す。残り物は外すだけ。
+ */
+export function shiftDinners(date: string) {
+  batch(() => {
+    const plan = planDinnerShift(data(), date);
+    if (!plan) return;
+    for (const m of plan.overflow) {
+      const w = data().wishes.find((x) => x.meal_id === m.id);
+      remove('meals', m.id);
+      if (w) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+      else if (m.leftover !== 'TRUE') upsert('wishes', { id: newId('wsh'), dish_id: m.dish_id, memo: '', meal_id: '', planned_date: '' });
+    }
+    // 後ろの日から動かす（動かした先が次の移動元と混ざらないように、計画どおりに id で動かす）
+    for (const mv of [...plan.moves].reverse()) {
+      for (const m of mv.meals) {
+        upsert('meals', { ...m, date: mv.to });
+        for (const w of data().wishes.filter((x) => x.meal_id === m.id)) upsert('wishes', { ...w, planned_date: mv.to });
+      }
+    }
   });
 }
 

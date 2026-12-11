@@ -1,6 +1,6 @@
 // 画面をまたぐ計算：設定の読み出し、いつもの朝食、枠の中身。
 
-import { addDays } from './dates';
+import { addDays, weekStart } from './dates';
 import { parseScale } from './qty';
 import { DEFAULT_SECTIONS, isTrue, type Data, type Meal, type Slot, type Wish } from './types';
 
@@ -143,4 +143,35 @@ export function regulars(data: Data): Regular[] {
   } catch {
     return [];
   }
+}
+
+// ───────── 夕食を 1 日ずつ後ろにずらす ─────────
+
+export interface DinnerShiftPlan {
+  /** 動かす日（古い順）。from の夕食をまるごと to へ */
+  moves: { from: string; to: string; meals: Meal[] }[];
+  /** 金曜からあふれて食べたいものに戻す（残り物は外すだけ） */
+  overflow: Meal[];
+}
+
+const dinnersOn = (data: Data, date: string) =>
+  data.meals.filter((m) => m.date === date && m.slot === 'dinner').sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
+
+/**
+ * 作れなかった日（date）の夕食から、空いている日の手前までを 1 日ずつ後ろにずらす計画。
+ * その週の金曜を越える分は overflow。date の夕食が空なら null。
+ */
+export function planDinnerShift(data: Data, date: string): DinnerShiftPlan | null {
+  if (!dinnersOn(data, date).length) return null;
+  const friday = addDays(weekStart(date), 6);
+  const chain: string[] = [];
+  for (let d = date; d <= friday && dinnersOn(data, d).length; d = addDays(d, 1)) chain.push(d);
+  const moves: DinnerShiftPlan['moves'] = [];
+  let overflow: Meal[] = [];
+  for (const from of chain) {
+    const to = addDays(from, 1);
+    if (to > friday) overflow = dinnersOn(data, from);
+    else moves.push({ from, to, meals: dinnersOn(data, from) });
+  }
+  return { moves, overflow };
 }

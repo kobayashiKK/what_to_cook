@@ -3,10 +3,11 @@ import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addMeal, removeMeal, restoreBreakfast, setMealLeftover, setMealScale } from '../lib/actions';
+import { addMeal, removeMeal, restoreBreakfast, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
+import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
-import { breakfastDefault, isBreakfastCustom, slotEntries, wishOfMeal } from '../lib/model';
+import { breakfastDefault, isBreakfastCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
 import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
@@ -20,6 +21,8 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   const { data } = useStore();
   const [adding, setAdding] = useState<Target | null>(null);
   const [menu, setMenu] = useState<(Target & { index: number }) | null>(null);
+  const [shiftFrom, setShiftFrom] = useState<string | null>(null);
+  const shiftPlan = shiftFrom ? planDinnerShift(data, shiftFrom) : null;
   const [leftoverFrom, setLeftoverFrom] = useState<(Target & { dishId: string }) | null>(null);
   const t = today();
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
@@ -87,6 +90,40 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         />
       )}
 
+      {shiftFrom && shiftPlan && (
+        <Dialog title={`${mdw(shiftFrom)}の夕食を 1 日ずつ後ろへ`}>
+          <p className="note">{mdw(shiftFrom)}の夕食は空になります。空いている日の手前までを、次の日にずらします。</p>
+          <ul className="pendinglist">
+            {shiftPlan.moves.map((mv) => (
+              <li key={mv.from}>
+                {mdw(mv.from)} → {mdw(mv.to)}：{mv.meals.map((m) => dishName(m.dish_id) + (m.leftover === 'TRUE' ? '（残り）' : '')).join('、')}
+              </li>
+            ))}
+            {shiftPlan.overflow.length > 0 && (
+              <li>
+                金曜からあふれる：
+                {shiftPlan.overflow.map((m) => dishName(m.dish_id) + (m.leftover === 'TRUE' ? '（残り・外すだけ）' : '')).join('、')}
+                {shiftPlan.overflow.some((m) => m.leftover !== 'TRUE') && ' → 食べたいものに戻します'}
+              </li>
+            )}
+          </ul>
+          <div className="row">
+            <button className="btn block" onClick={() => setShiftFrom(null)}>
+              やめる
+            </button>
+            <button
+              className="btn primary block"
+              onClick={() => {
+                shiftDinners(shiftFrom);
+                setShiftFrom(null);
+              }}
+            >
+              ずらす
+            </button>
+          </div>
+        </Dialog>
+      )}
+
       {leftoverFrom && (
         <SlotPicker
           title={`「${dishName(leftoverFrom.dishId)}」の残りをいつ食べる？`}
@@ -120,6 +157,16 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
             <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
           )}
           <div className="menu">
+            {menu.slot === 'dinner' && !menuEntry.isDefault && (
+              <button
+                onClick={() => {
+                  setShiftFrom(menu.date);
+                  setMenu(null);
+                }}
+              >
+                ⏩ 作れなかった（夕食を 1 日ずつ後ろへ）
+              </button>
+            )}
             {!menuEntry.leftover && (
               <button
                 onClick={() => {
