@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, shiftDinners, toggleLine, unplanWish } from './actions';
+import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { dishInUse, lastUsed, slotEntries, visibleWishes, wishStatus } from './model';
+import { dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 
@@ -313,5 +313,16 @@ describe('夕食を 1 日ずつ後ろへ（作れなかった日）', () => {
     addMeal('2026-12-15', 'dinner', 'd_pork', 1);
     shiftDinners('2026-12-14');
     expect(dinners()).toEqual({ '2026-12-15': 'd_pork' });
+  });
+});
+
+describe('売り場の設定', () => {
+  it('並び順と「数えない」売り場を一緒に保存し、消した売り場は「数えない」からも外す', () => {
+    setSections(['野菜', 'イオン２階', 'あったら買いたインパラ'], ['あったら買いたインパラ', '消した売り場']);
+    const d = store.getState().data;
+    expect(sections(d)).toEqual(['野菜', 'イオン２階', 'あったら買いたインパラ']);
+    expect(optionalSections(d)).toEqual(['あったら買いたインパラ']);
+    setSections(['野菜'], []);
+    expect(optionalSections(store.getState().data)).toEqual([]);
   });
 });

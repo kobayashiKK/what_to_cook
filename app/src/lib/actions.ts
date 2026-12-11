@@ -147,8 +147,14 @@ export function setNextSat(week: string, on: boolean) {
   setSetting(nextSatKey(week), on ? 'TRUE' : null);
 }
 
-export function setSections(list: string[]) {
-  setSetting('sections', list.join(','));
+export function setSections(list: string[], optional?: string[]) {
+  batch(() => {
+    setSetting('sections', list.join(','));
+    if (optional) {
+      const keep = optional.filter((s) => list.includes(s));
+      setSetting('optional_sections', keep.length ? keep.join(',') : null);
+    }
+  });
 }
 
 // ───────── 買い物リスト ─────────

@@ -64,7 +64,10 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
 
       {list.groups.map((g) => (
         <div key={g.section}>
-          <div className="sec">{g.section}</div>
+          <div className="sec">
+            {g.section}
+            {g.optional && <span className="seas">残りに数えない</span>}
+          </div>
           <div className="group">
             {g.lines.map((l) => (
               <LineRow

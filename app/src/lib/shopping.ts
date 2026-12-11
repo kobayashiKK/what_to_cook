@@ -1,7 +1,7 @@
 // 買い物リストの集計（設計書 §5.3〜5.5）。
 
 import { addDays, weekDates } from './dates';
-import { includesNextSat, regulars, sections, slotEntries } from './model';
+import { includesNextSat, optionalSections, regulars, sections, slotEntries } from './model';
 import { formatQty, parseQty } from './qty';
 import { isTrue, OTHER_SECTION, SLOTS, type Data, type Extra, type Slot } from './types';
 
@@ -41,6 +41,8 @@ export interface Line {
 export interface Group {
   section: string;
   lines: Line[];
+  /** 残りの品数に数えない売り場 */
+  optional: boolean;
 }
 
 export interface ShoppingList {
@@ -179,15 +181,16 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     });
   }
 
+  const optional = new Set(optionalSections(data));
   const groupOrder = [...order, OTHER_SECTION];
   const groups: Group[] = [];
   for (const section of groupOrder) {
     const ls = lines
       .filter((l) => l.section === section)
       .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ja'));
-    if (ls.length) groups.push({ section, lines: ls });
+    if (ls.length) groups.push({ section, lines: ls, optional: optional.has(section) });
   }
-  const active = lines.filter((l) => !l.skipped);
+  const active = lines.filter((l) => !l.skipped && !optional.has(l.section));
   return {
     dates,
     groups,

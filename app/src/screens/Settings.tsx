@@ -4,7 +4,7 @@ import { ScalePicker } from '../components/ScalePicker';
 import { Dialog, Sheet } from '../components/Sheet';
 import { setBreakfastDefault, setRegulars, setSections } from '../lib/actions';
 import { resetDemo } from '../lib/demo';
-import { breakfastDefault, regulars, sections, type Regular } from '../lib/model';
+import { breakfastDefault, optionalSections, regulars, sections, type Regular } from '../lib/model';
 import { newId } from '../lib/ids';
 import { scaleLabel } from '../lib/qty';
 import { disconnect, getState, setName, useStore } from '../lib/store';
@@ -72,7 +72,7 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
           </span>
         </button>
         <button className="item" onClick={() => setEditSecs(true)}>
-          <span className="nm">売り場の順番</span>
+          <span className="nm">売り場の順番・数えない売り場</span>
           <span className="qty">
             {secs.length} 区分 <span className="chev">›</span>
           </span>
@@ -147,7 +147,7 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
           }}
         />
       )}
-      {editSecs && <SectionsEditor initial={secs} onClose={() => setEditSecs(false)} />}
+      {editSecs && <SectionsEditor initial={secs} initialOptional={optionalSections(data)} onClose={() => setEditSecs(false)} />}
       {editName && <NameEditor onClose={() => setEditName(false)} />}
       {confirmDisconnect && (
         <Dialog title={conn?.url === 'demo' ? 'デモモードを終えますか？' : '接続を解除しますか？'}>
@@ -175,8 +175,10 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
   );
 }
 
-function SectionsEditor({ initial, onClose }: { initial: string[]; onClose: () => void }) {
+function SectionsEditor({ initial, initialOptional, onClose }: { initial: string[]; initialOptional: string[]; onClose: () => void }) {
   const [list, setList] = useState(initial);
+  const [optional, setOptional] = useState(initialOptional);
+  const toggleOptional = (s: string) => setOptional(optional.includes(s) ? optional.filter((x) => x !== s) : [...optional, s]);
   const [adding, setAdding] = useState('');
   const move = (i: number, d: number) => {
     const j = i + d;
@@ -195,11 +197,15 @@ function SectionsEditor({ initial, onClose }: { initial: string[]; onClose: () =
     <Sheet title="売り場の順番" onClose={onClose}>
       <p className="note" style={{ marginBottom: 8 }}>
         買い物リストはこの順に並びます。売り場が決まっていない食材は末尾の「{OTHER_SECTION}」にまとまります。
+        「数えない」にした売り場の物は、買い物リストの「残り◯品」に数えません（あったら買いたい物など）。
       </p>
       <div className="group">
         {list.map((s, i) => (
           <div className="item" key={s}>
             <span className="nm">{s}</span>
+            <button className={`btn${optional.includes(s) ? ' on-soft' : ' faint'}`} onClick={() => toggleOptional(s)} aria-label={`${s}を残りの品数に数えない`}>
+              {optional.includes(s) ? '数えない' : '数える'}
+            </button>
             <button className="btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${s}を上へ`}>
               ↑
             </button>
@@ -225,7 +231,7 @@ function SectionsEditor({ initial, onClose }: { initial: string[]; onClose: () =
         <button
           className="btn primary block"
           onClick={() => {
-            setSections(list);
+            setSections(list, optional);
             onClose();
           }}
         >

@@ -165,3 +165,6 @@ textarea.input { min-height: 60px; resize: vertical; }
 /* 残り物 */
 .chip.left { background: #e6f2ea; color: #2f6b45; }
 .lefttag { font-size: 10px; margin-left: 4px; background: #fff; color: var(--green); border-radius: 6px; padding: 0 5px; }
+
+.btn.on-soft { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.btn.faint { color: #b5b0a5; font-size: 12px; }

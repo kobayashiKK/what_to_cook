@@ -17,6 +17,12 @@ export function sections(data: Data): string[] {
     .filter(Boolean);
 }
 
+/** 残りの品数に数えない売り場（「あったら買いたい」など）。settings の 'optional_sections' にカンマ区切り */
+export function optionalSections(data: Data): string[] {
+  const v = getSetting(data, 'optional_sections');
+  return v ? v.split(',').map((s) => s.trim()).filter(Boolean) : [];
+}
+
 export interface BreakfastItem {
   dish_id: string;
   scale: number;

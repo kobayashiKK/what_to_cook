@@ -45,6 +45,7 @@ export function describePending(p: Pending, data: Data, server: Data): string {
       else if (p.key === 'breakfast_default') what = 'いつもの朝食';
       else if (p.key === 'sections') what = '売り場の順番';
       else if (p.key === 'regulars') what = '毎週買う物';
+      else if (p.key === 'optional_sections') what = '残りに数えない売り場';
       else what = p.key;
       break;
     case 'checks':

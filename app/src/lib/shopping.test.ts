@@ -173,6 +173,23 @@ describe('buildShopping（§5.4）', () => {
     expect(list.noItemDishes).toEqual([]);
   });
 
+  it('「数えない」売り場の物は表示するが、残り・全体の品数に数えない', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default' && s.key !== 'sections');
+    d.settings.push({ key: 'sections', value: '野菜,イオン２階,あったら買いたインパラ' });
+    d.settings.push({ key: 'optional_sections', value: 'あったら買いたインパラ' });
+    d.extras.push({ id: 'x1', week: W, name: 'いいチーズ', qty: '', unit: '', section: 'あったら買いたインパラ', ingredient_id: '', checked: 'FALSE' });
+    d.extras.push({ id: 'x2', week: W, name: '靴下', qty: '', unit: '', section: 'イオン２階', ingredient_id: '', checked: 'FALSE' });
+    d.extras.push({ id: 'x3', week: W, name: 'にんじん', qty: '', unit: '', section: '野菜', ingredient_id: '', checked: 'TRUE' });
+    const list = buildShopping(d, W);
+    expect(list.groups.map((g) => [g.section, g.optional])).toEqual([
+      ['野菜', false],
+      ['イオン２階', false],
+      ['あったら買いたインパラ', true],
+    ]);
+    expect([list.remaining, list.total]).toEqual([1, 2]);
+  });
+
   it('売り場の順番は設定に従う', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'sections');
