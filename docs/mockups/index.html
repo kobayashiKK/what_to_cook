@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>what_to_cook 画面モック</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #fff; --ink: #2b2a27; --sub: #7a766d; --line: #e6e1d6;
+    --accent: #d9692b; --accent-soft: #fbe9dd; --green: #3f8f5a; --green-soft: #e3f1e7;
+    --b: #e9b949; --l: #5c9bd1; --d: #8a6bc2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #d9d6cf; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--ink); }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .label { font-size: 13px; font-weight: 700; margin: 0 0 8px 4px; color: #555; }
+  .phone { width: 390px; height: 844px; background: var(--bg); border-radius: 28px; overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 16px 10px; display: flex; align-items: center; gap: 8px; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--ink); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .btn.ghost { border: none; background: none; color: var(--accent); padding: 6px 4px; }
+  main { flex: 1; overflow: hidden; padding: 12px; }
+  nav { display: flex; background: var(--card); border-top: 1px solid var(--line); padding: 6px 0 22px; }
+  nav div { flex: 1; text-align: center; font-size: 11px; color: var(--sub); }
+  nav div b { display: block; font-size: 20px; line-height: 26px; font-weight: 400; }
+  nav div.on { color: var(--accent); font-weight: 700; }
+  .weekbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .weekbar span { font-weight: 700; font-size: 15px; }
+  .weekbar i { font-style: normal; font-size: 22px; color: var(--sub); padding: 0 10px; }
+  .day { background: var(--card); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); }
+  .day.today { border: 2px solid var(--accent); }
+  .day h3 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .day h3 .tag { font-size: 10px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; }
+  .sat { color: #3a6fb0; } .sun { color: #c0453b; }
+  .slot { display: flex; align-items: center; gap: 6px; padding: 3px 0; min-height: 30px; flex-wrap: wrap; }
+  .slot .s { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .s.b { background: var(--b); } .s.l { background: var(--l); } .s.d { background: var(--d); }
+  .chip { background: #f1eee7; border-radius: 14px; padding: 4px 10px; font-size: 13px; }
+  .chip em { font-style: normal; color: var(--accent); font-weight: 700; margin-left: 3px; }
+  .chip.def { background: none; border: 1px dashed #cfc8b8; color: var(--sub); }
+  .deflabel { font-size: 10px; color: var(--sub); }
+  .add { width: 26px; height: 26px; border-radius: 13px; border: 1px dashed #bdb6a6; color: var(--sub); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 18px 18px 0 0; padding: 10px 14px 28px; max-height: 76%; }
+  .grip { width: 40px; height: 5px; border-radius: 3px; background: #d5d0c4; margin: 0 auto 10px; }
+  .sheet h2 { font-size: 15px; margin: 0 0 10px; }
+  .search { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; color: var(--sub); background: #faf9f6; margin-bottom: 10px; }
+  .sub { font-size: 12px; color: var(--sub); margin: 10px 0 6px; font-weight: 700; }
+  .pick { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .pick small { color: var(--sub); font-size: 11px; }
+  .pick.sel { background: var(--accent-soft); border-radius: 8px; padding: 10px 8px; border: none; }
+  .scale { display: flex; gap: 6px; margin: 12px 0; align-items: center; font-size: 13px; }
+  .scale span { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .scale span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .card { background: var(--card); border-radius: 12px; border: 1px solid var(--line); padding: 10px 12px; margin-bottom: 10px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .sw { width: 44px; height: 26px; border-radius: 13px; background: var(--green); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; }
+  .sw.off { background: #ccc; } .sw.off::after { right: auto; left: 3px; }
+  .period { font-size: 12px; color: var(--sub); margin-top: 4px; }
+  .sec { font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 2px 4px; }
+  .item { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .group .item:first-child { border-radius: 10px 10px 0 0; } .group .item:last-child { border-radius: 0 0 10px 10px; border-bottom: none; }
+  .box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #bdb6a6; flex: none; }
+  .item.done { color: #aaa; } .item.done .box { background: var(--green); border-color: var(--green); position: relative; }
+  .item.done .box::after { content: "✓"; color: #fff; position: absolute; font-size: 14px; left: 3px; top: -1px; }
+  .item.done .nm { text-decoration: line-through; }
+  .nm { flex: 1; }
+  .qty { color: var(--sub); font-size: 13px; }
+  .hand { font-size: 10px; background: #e7eef8; color: #3a6fb0; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+  .from { font-size: 11px; color: var(--sub); background: #faf9f6; padding: 4px 12px 8px 44px; border-bottom: 1px solid var(--line); }
+  .fab { position: absolute; right: 16px; bottom: 96px; background: var(--accent); color: #fff; border-radius: 24px; padding: 12px 18px; font-weight: 700; font-size: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; font-weight: 700; }
+  .input { min-height: 38px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+  .input.link { color: #3a6fb0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ing { display: grid; grid-template-columns: 1fr 64px 56px 20px; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .ing .x { color: #bbb; text-align: center; }
+  .ing .seas { font-size: 10px; color: var(--sub); }
+  .note { font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .danger { color: #c0453b; text-align: center; font-size: 13px; margin-top: 18px; }
+  .list .item { justify-content: space-between; }
+  .chev { color: #bbb; }
+  .bfrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .unsaved { background: var(--accent-soft); color: var(--accent); font-size: 12px; padding: 6px 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="row">
+
+<!-- S2 献立（週） -->
+<div>
+<p class="label">S2 献立（週）</p>
+<div class="phone" id="s2">
+  <header><h1>献立</h1><span class="btn">↻</span><span class="btn primary">保存（3）</span></header>
+  <main>
+    <div class="weekbar"><i>‹</i><span>12/12（土）〜 12/18（金）</span><i>›</i></div>
+    <div class="day">
+      <h3><span class="sat">12/12（土）</span></h3>
+      <div class="slot"><span class="s b">朝</span><span class="chip def">ごはん</span><span class="chip def">目玉焼き</span><span class="deflabel">いつもの</span></div>
+      <div class="slot"><span class="s l">昼</span><span class="chip">焼きそば</span><span class="add">＋</span></div>
+      <div class="slot"><span class="s d">晩</span><span class="chip">鍋（豚バラ白菜）<em>×1.5</em></span><span class="add">＋</span></div>
+    </div>
+    <div class="day">
+      <h3><span class="sun">12/13（日）</span></h3>
+      <div class="slot"><span class="s b">朝</span><span class="chip">トースト</span><span class="chip">スクランブルエッグ</span><span class="add">＋</span></div>
+      <div class="slot"><span class="s l">昼</span><span class="add">＋</span></div>
+      <div class="slot"><span class="s d">晩</span><span class="chip">親子丼<em>×2</em></span><span class="chip">味噌汁</span><span class="add">＋</span></div>
+    </div>
+    <div class="day today">
+      <h3>12/14（月）<span class="tag">今日</span></h3>
+      <div class="slot"><span class="s b">朝</span><span class="chip def">ごはん</span><span class="chip def">目玉焼き</span><span class="deflabel">いつもの</span></div>
+      <div class="slot"><span class="s l">昼</span><span class="add">＋</span></div>
+      <div class="slot"><span class="s d">晩</span><span class="chip">鮭のホイル焼き</span><span class="chip">ほうれん草のおひたし</span><span class="add">＋</span></div>
+    </div>
+    <div class="day">
+      <h3>12/15（火）</h3>
+      <div class="slot"><span class="s b">朝</span><span class="chip def">ごはん</span><span class="chip def">目玉焼き</span><span class="deflabel">いつもの</span></div>
+      <div class="slot"><span class="s l">昼</span><span class="add">＋</span></div>
+      <div class="slot"><span class="s d">晩</span><span class="add">＋</span></div>
+    </div>
+  </main>
+  <nav><div class="on"><b>🍳</b>献立</div><div><b>🛒</b>買い物</div><div><b>📖</b>料理</div><div><b>⚙︎</b>設定</div></nav>
+</div>
+</div>
+
+<!-- S3 料理を選ぶ -->
+<div>
+<p class="label">S3 料理を選ぶ（12/15 火・晩の「＋」から）</p>
+<div class="phone" id="s3">
+  <header><h1>献立</h1><span class="btn">↻</span><span class="btn primary">保存（3）</span></header>
+  <main>
+    <div class="weekbar"><i>‹</i><span>12/12（土）〜 12/18（金）</span><i>›</i></div>
+    <div class="day"><h3><span class="sat">12/12（土）</span></h3><div class="slot"><span class="s b">朝</span><span class="chip def">ごはん</span><span class="chip def">目玉焼き</span></div></div>
+  </main>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grip"></div>
+    <h2>12/15（火）晩に追加</h2>
+    <div class="search">🔍 料理名で探す</div>
+    <div class="sub">最近使った料理</div>
+    <div class="pick sel"><span>豚の生姜焼き</span><small>12/3 以来</small></div>
+    <div class="pick"><span>カレーライス</span><small>11/28 以来</small></div>
+    <div class="pick"><span>麻婆豆腐</span><small>11/20 以来</small></div>
+    <div class="pick"><span>味噌汁</span><small>12/13</small></div>
+    <div class="pick"><span>きんぴらごぼう</span><small>11/30 以来</small></div>
+    <div class="scale">倍率 <span>×0.5</span><span class="on">×1</span><span>×1.5</span><span>×2</span><span>×3</span></div>
+    <div style="display:flex; gap:8px;">
+      <span class="btn" style="flex:1;text-align:center;padding:11px">＋ 新しい料理を作る</span>
+      <span class="btn primary" style="flex:1;text-align:center;padding:11px">追加する</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- S4 買い物リスト -->
+<div>
+<p class="label">S4 買い物リスト</p>
+<div class="phone" id="s4">
+  <header><h1>買い物</h1><span class="btn">＋ 手で追加</span><span class="btn">↻</span></header>
+  <main>
+    <div class="weekbar"><i>‹</i><span>12/12（土）〜 12/18（金）の週</span><i>›</i></div>
+    <div class="card">
+      <div class="toggle"><span><b>次の土曜分も含める</b><br><span class="period">日曜に買い物する週はオン</span></span><span class="sw"></span></div>
+      <div class="period">対象：12/12（土）〜 12/18（金）＋ 12/19（土）<br>残り 9 / 14 品</div>
+    </div>
+    <div class="sec">野菜</div>
+    <div class="group">
+      <div class="item"><span class="box"></span><span class="nm">玉ねぎ</span><span class="qty">3 個</span></div>
+      <div class="from">親子丼 ×2（日・晩）1 個 ／ 生姜焼き（火・晩）1 個 ／ カレー（土 12/19・晩）1 個</div>
+      <div class="item"><span class="box"></span><span class="nm">白菜</span><span class="qty">1/2 株</span></div>
+      <div class="item"><span class="box"></span><span class="nm">ほうれん草</span><span class="qty">1 束</span></div>
+      <div class="item done"><span class="box"></span><span class="nm">長ねぎ</span><span class="qty">2 本</span></div>
+    </div>
+    <div class="sec">肉</div>
+    <div class="group">
+      <div class="item"><span class="box"></span><span class="nm">鶏もも肉</span><span class="qty">600 g</span></div>
+      <div class="item"><span class="box"></span><span class="nm">豚バラ肉</span><span class="qty">450 g</span></div>
+      <div class="item"><span class="box"></span><span class="nm">豚ロース（生姜焼き用）</span><span class="qty">250 g</span></div>
+    </div>
+    <div class="sec">卵・豆腐</div>
+    <div class="group">
+      <div class="item"><span class="box"></span><span class="nm">卵</span><span class="qty">12 個</span></div>
+      <div class="item done"><span class="box"></span><span class="nm">豆腐</span><span class="qty">1 丁</span></div>
+    </div>
+    <div class="sec">乳製品</div>
+    <div class="group">
+      <div class="item"><span class="box"></span><span class="nm">ベビー用ヨーグルト<span class="hand">手</span></span><span class="qty">2 個</span></div>
+    </div>
+  </main>
+    <nav><div><b>🍳</b>献立</div><div class="on"><b>🛒</b>買い物</div><div><b>📖</b>料理</div><div><b>⚙︎</b>設定</div></nav>
+</div>
+</div>
+
+<!-- S6 料理の編集 -->
+<div>
+<p class="label">S6 料理の編集</p>
+<div class="phone" id="s6">
+  <header><span class="btn ghost">‹ 戻る</span><h1 style="text-align:center">料理の編集</h1><span class="btn primary">保存（1）</span></header>
+  <main>
+    <div class="field"><label>料理名</label><div class="input">親子丼</div></div>
+    <div class="field"><label>レシピ URL</label><div class="input link">https://www.example.com/recipe/oyakodon ↗</div></div>
+    <div class="field"><label>メモ</label><div class="input">玉ねぎ多めが好評</div></div>
+    <div class="field">
+      <label>材料（1 回分）</label>
+      <div class="ing"><div class="input">鶏もも肉</div><div class="input">300</div><div class="input">g</div><span class="x">✕</span></div>
+      <div class="ing"><div class="input">玉ねぎ</div><div class="input">1/2</div><div class="input">個</div><span class="x">✕</span></div>
+      <div class="ing"><div class="input">卵</div><div class="input">3</div><div class="input">個</div><span class="x">✕</span></div>
+      <div class="ing"><div class="input">三つ葉</div><div class="input">少々</div><div class="input"></div><span class="x">✕</span></div>
+      <div class="ing"><div class="input">めんつゆ <span class="seas">調味料</span></div><div class="input">50</div><div class="input">ml</div><span class="x">✕</span></div>
+      <span class="btn" style="display:inline-block;margin-top:4px">＋ 材料を追加</span>
+      <p class="note">「調味料」の食材は買い物リストに出ません。分量は 300・1.5・1/2 のような数字か、少々などの文字で入力します。</p>
+    </div>
+    <div class="danger">この料理を使わないようにする</div>
+  </main>
+  <nav><div><b>🍳</b>献立</div><div><b>🛒</b>買い物</div><div class="on"><b>📖</b>料理</div><div><b>⚙︎</b>設定</div></nav>
+</div>
+</div>
+
+<!-- S7 設定 -->
+<div>
+<p class="label">S7 設定</p>
+<div class="phone" id="s7">
+  <header><h1>設定</h1><span class="btn">↻</span></header>
+  <main>
+    <div class="sec">いつもの朝食</div>
+    <div class="card">
+      <div class="bfrow"><span class="s b" style="width:22px;height:22px;border-radius:6px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">朝</span><span class="chip">ごはん</span><span class="chip">目玉焼き</span><span class="add">＋</span></div>
+      <p class="note">手で変えていない日の朝に自動で入ります。買い物リストにも含まれます。</p>
+    </div>
+    <div class="sec">マスタ</div>
+    <div class="group list">
+      <div class="item"><span>食材マスタ</span><span class="qty">112 件 <span class="chev">›</span></span></div>
+      <div class="item"><span>売り場の順番</span><span class="qty">10 区分 <span class="chev">›</span></span></div>
+    </div>
+    <div class="sec">接続</div>
+    <div class="group list">
+      <div class="item"><span>名前</span><span class="qty">ゆう <span class="chev">›</span></span></div>
+      <div class="item"><span>スプレッドシートとの接続</span><span class="qty">接続中 <span class="chev">›</span></span></div>
+      <div class="item"><span>最後に読み込んだ時刻</span><span class="qty">12/14 18:02</span></div>
+    </div>
+  </main>
+  <nav><div><b>🍳</b>献立</div><div><b>🛒</b>買い物</div><div><b>📖</b>料理</div><div class="on"><b>⚙︎</b>設定</div></nav>
+</div>
+</div>
+
+</div>
+</body>
+</html>
