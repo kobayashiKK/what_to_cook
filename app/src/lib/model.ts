@@ -60,23 +60,24 @@ export interface SlotEntry {
   scale: number;
   meal?: Meal;
   isDefault: boolean;
+  leftover: boolean;
 }
 
 export function slotEntries(data: Data, date: string, slot: Slot): SlotEntry[] {
   if (slot === 'breakfast' && !isBreakfastCustom(data, date)) {
-    return breakfastDefault(data).map((b) => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true }));
+    return breakfastDefault(data).map((b) => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true, leftover: false }));
   }
   return data.meals
     .filter((m) => m.date === date && m.slot === slot)
     .sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0))
-    .map((m) => ({ dish_id: m.dish_id, scale: parseScale(m.scale), meal: m, isDefault: false }));
+    .map((m) => ({ dish_id: m.dish_id, scale: parseScale(m.scale), meal: m, isDefault: false, leftover: isTrue(m.leftover) }));
 }
 
-/** 料理ごとの最後に使った日（today 以前で最も新しい日。無ければ未来の最も近い日） */
+/** 料理ごとの最後に作った日（today 以前で最も新しい日。残り物は数えない） */
 export function lastUsed(data: Data, today: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const m of data.meals) {
-    if (m.date > today) continue;
+    if (m.date > today || isTrue(m.leftover)) continue;
     const cur = out.get(m.dish_id);
     if (!cur || m.date > cur) out.set(m.dish_id, m.date);
   }

@@ -3,7 +3,8 @@ import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addMeal, removeMeal, restoreBreakfast, setMealScale } from '../lib/actions';
+import { addMeal, removeMeal, restoreBreakfast, setMealLeftover, setMealScale } from '../lib/actions';
+import { SlotPicker } from '../components/SlotPicker';
 import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
 import { breakfastDefault, isBreakfastCustom, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
@@ -19,6 +20,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   const { data } = useStore();
   const [adding, setAdding] = useState<Target | null>(null);
   const [menu, setMenu] = useState<(Target & { index: number }) | null>(null);
+  const [leftoverFrom, setLeftoverFrom] = useState<(Target & { dishId: string }) | null>(null);
   const t = today();
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
   const hasDefault = breakfastDefault(data).length > 0;
@@ -47,12 +49,13 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                   {entries.map((e, i) => (
                     <button
                       key={e.meal?.id ?? `def${i}`}
-                      className={`chip${e.isDefault ? ' def' : ''}`}
+                      className={`chip${e.isDefault ? ' def' : ''}${e.leftover ? ' left' : ''}`}
                       onClick={() => setMenu({ date, slot, index: i })}
                     >
                       {e.meal && wishOfMeal(data, e.meal.id) && <span title="食べたいものから">🙋</span>}
+                      {e.leftover && <span title="残り物">🍱</span>}
                       {dishName(e.dish_id)}
-                      {e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
+                      {e.leftover ? <small className="lefttag">残り</small> : e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
                     </button>
                   ))}
                   {isDef && <span className="deflabel">いつもの</span>}
@@ -75,10 +78,26 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         <DishPicker
           title={`${mdw(adding.date)}${SLOT_NAME[adding.slot]}に追加`}
           withWishes
+          withLeftover
           onClose={() => setAdding(null)}
-          onPick={(dishId, scale, wishId) => {
-            addMeal(adding.date, adding.slot, dishId, scale, wishId);
+          onPick={(dishId, scale, opts) => {
+            addMeal(adding.date, adding.slot, dishId, scale, opts);
             setAdding(null);
+          }}
+        />
+      )}
+
+      {leftoverFrom && (
+        <SlotPicker
+          title={`「${dishName(leftoverFrom.dishId)}」の残りをいつ食べる？`}
+          note={`${mdw(leftoverFrom.date)}${SLOT_NAME[leftoverFrom.slot]}に作った分の残りです。買い物リストには入りません。多めに作るときは、作る日の倍率を上げてください。`}
+          initialWeek={week}
+          minDate={leftoverFrom.date}
+          withScale={false}
+          onClose={() => setLeftoverFrom(null)}
+          onSubmit={(t) => {
+            addMeal(t.date, t.slot, leftoverFrom.dishId, 1, { leftover: true });
+            setLeftoverFrom(null);
           }}
         />
       )}
@@ -95,8 +114,27 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         >
           {menuEntry.isDefault && <p className="note">いつもの朝食です。変えると、この日だけ手で変えた朝食になります。</p>}
           {menuEntry.meal && wishOfMeal(data, menuEntry.meal.id) && <p className="note">🙋 食べたいものから置いた料理です。外すと食べたいものに戻ります。</p>}
-          <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
+          {menuEntry.leftover ? (
+            <p className="note">🍱 残り物です。買い物リストには入りません。</p>
+          ) : (
+            <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
+          )}
           <div className="menu">
+            {!menuEntry.leftover && (
+              <button
+                onClick={() => {
+                  setLeftoverFrom({ date: menu.date, slot: menu.slot, dishId: menuEntry.dish_id });
+                  setMenu(null);
+                }}
+              >
+                🍱 残りを別の日に置く
+              </button>
+            )}
+            {menuEntry.leftover ? (
+              <button onClick={() => setMealLeftover(menu.date, menu.slot, menu.index, false)}>作る料理に戻す（買い物に入れる）</button>
+            ) : (
+              <button onClick={() => setMealLeftover(menu.date, menu.slot, menu.index, true)}>残り物にする（買い物に入れない）</button>
+            )}
             {menuDish?.url && (
               <button onClick={() => window.open(menuDish.url, '_blank', 'noopener')}>レシピを開く ↗</button>
             )}

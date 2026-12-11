@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealScale, setRegulars, setRegularSkipped, toggleLine, unplanWish } from './actions';
+import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { dishInUse, slotEntries, visibleWishes, wishStatus } from './model';
+import { dishInUse, lastUsed, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 
@@ -124,7 +124,7 @@ describe('食べたいもの', () => {
 
   it('献立に入れると予定ありになり、献立の行と結びつく', () => {
     const wid = addWish('d_oyako');
-    const mid = addMeal('2026-12-16', 'dinner', 'd_oyako', 2, wid);
+    const mid = addMeal('2026-12-16', 'dinner', 'd_oyako', 2, { wishId: wid });
     const s = store.getState();
     const w = s.data.wishes.find((x) => x.id === wid)!;
     expect(w.meal_id).toBe(mid);
@@ -137,7 +137,7 @@ describe('食べたいもの', () => {
 
   it('予定の日が過ぎたら表示しない（当日はまだ出る）', () => {
     const wid = addWish('d_oyako');
-    addMeal('2026-12-14', 'dinner', 'd_oyako', 1, wid);
+    addMeal('2026-12-14', 'dinner', 'd_oyako', 1, { wishId: wid });
     const w = store.getState().data.wishes.find((x) => x.id === wid)!;
     expect(wishStatus(w, '2026-12-14')).toBe('planned');
     expect(wishStatus(w, '2026-12-15')).toBe('done');
@@ -147,7 +147,7 @@ describe('食べたいもの', () => {
 
   it('献立から外すと、まだ予定なしに戻る', () => {
     const wid = addWish('d_oyako');
-    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, { wishId: wid });
     removeMeal('2026-12-16', 'dinner', 0);
     const s = store.getState();
     expect(s.data.meals).toHaveLength(0);
@@ -157,7 +157,7 @@ describe('食べたいもの', () => {
 
   it('予定を取り消すと、献立から外れて予定なしに戻る', () => {
     const wid = addWish('d_oyako');
-    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, { wishId: wid });
     unplanWish(store.getState().data.wishes.find((x) => x.id === wid)!);
     const s = store.getState();
     expect(s.data.meals).toHaveLength(0);
@@ -167,7 +167,7 @@ describe('食べたいもの', () => {
 
   it('朝食に入れたあと「いつもの朝食に戻す」と、予定なしに戻る', () => {
     const wid = addWish('d_oyako');
-    addMeal('2026-12-16', 'breakfast', 'd_oyako', 1, wid);
+    addMeal('2026-12-16', 'breakfast', 'd_oyako', 1, { wishId: wid });
     restoreBreakfast('2026-12-16');
     expect(wishStatus(store.getState().data.wishes[0], T)).toBe('open');
     vi.useRealTimers();
@@ -175,7 +175,7 @@ describe('食べたいもの', () => {
 
   it('食べたいものを消しても、献立はそのまま', () => {
     const wid = addWish('d_oyako');
-    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, { wishId: wid });
     removeWish(wid);
     const s = store.getState();
     expect(s.data.wishes).toHaveLength(0);
@@ -203,5 +203,47 @@ describe('毎週買う物', () => {
     expect(line().skipped).toBe(true);
     toggleLine(W, line());
     expect([line().checked, line().skipped]).toEqual([true, false]);
+  });
+});
+
+describe('残り物', () => {
+  const W = '2026-12-12';
+  const shopTotal = () => buildShopping(store.getState().data, W).groups.flatMap((g) => g.lines).filter((l) => l.kind === 'auto');
+  beforeEach(() => {
+    store.upsert('settings', { key: 'breakfast_default', value: '' });
+  });
+
+  it('残り物として置くと倍率なしで印が付き、買い物リストは増えない', () => {
+    addMeal('2026-12-13', 'dinner', 'd_pork', 2);
+    const before = JSON.stringify(shopTotal().map((l) => [l.name, l.qty]));
+    addMeal('2026-12-14', 'lunch', 'd_pork', 2, { leftover: true });
+    const e = slotEntries(store.getState().data, '2026-12-14', 'lunch')[0];
+    expect([e.leftover, e.scale]).toEqual([true, 1]);
+    expect(JSON.stringify(shopTotal().map((l) => [l.name, l.qty]))).toBe(before);
+  });
+
+  it('残り物 ⇄ 作る料理を切り替えると、買い物リストに入る／外れる', () => {
+    addMeal('2026-12-14', 'lunch', 'd_pork', 1, { leftover: true });
+    expect(shopTotal()).toHaveLength(0);
+    setMealLeftover('2026-12-14', 'lunch', 0, false);
+    expect(shopTotal().map((l) => l.name)).toEqual(['玉ねぎ', '豚肉']);
+    setMealLeftover('2026-12-14', 'lunch', 0, true);
+    expect(shopTotal()).toHaveLength(0);
+  });
+
+  it('朝食に残り物を置いても、いつもの朝食はそのまま行になって買い物に入る', () => {
+    store.upsert('settings', { key: 'breakfast_default', value: 'd_egg:1' });
+    addMeal('2026-12-14', 'breakfast', 'd_pork', 1, { leftover: true });
+    const es = slotEntries(store.getState().data, '2026-12-14', 'breakfast');
+    expect(es.map((e) => [e.dish_id, e.leftover])).toEqual([
+      ['d_egg', false],
+      ['d_pork', true],
+    ]);
+  });
+
+  it('「最近作った日」に残り物は数えない', () => {
+    addMeal('2026-12-10', 'dinner', 'd_pork', 1);
+    addMeal('2026-12-11', 'lunch', 'd_pork', 1, { leftover: true });
+    expect(lastUsed(store.getState().data, '2026-12-14').get('d_pork')).toBe('2026-12-10');
   });
 });

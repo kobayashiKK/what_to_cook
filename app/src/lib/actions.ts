@@ -28,14 +28,24 @@ function mealAt(date: string, slot: Slot, index: number): Meal | undefined {
   return slotEntries(data(), date, slot)[index]?.meal;
 }
 
-/** 枠に料理を置く。wishId を渡すと、その食べたいものを「予定あり」にする */
-export function addMeal(date: string, slot: Slot, dishId: string, scale: number, wishId?: string): string {
+export interface AddMealOptions {
+  /** 食べたいものから置くとき。その食べたいものを「予定あり」にする */
+  wishId?: string;
+  /** 残り物として置く（買い物リストに入れない） */
+  leftover?: boolean;
+}
+
+/** 枠に料理を置く */
+export function addMeal(date: string, slot: Slot, dishId: string, scale: number, opts: AddMealOptions = {}): string {
+  const { wishId, leftover = false } = opts;
   const id = newId('mel');
   batch(() => {
     if (slot === 'breakfast') materializeBreakfast(date);
     const cur = slotEntries(data(), date, slot);
     const maxSort = cur.reduce((m, e) => Math.max(m, Number(e.meal?.sort || 0)), 0);
-    upsert('meals', { id, date, slot, dish_id: dishId, scale: scale === 1 ? '' : String(scale), sort: String(maxSort + 1) });
+    const row: Meal = { id, date, slot, dish_id: dishId, scale: leftover || scale === 1 ? '' : String(scale), sort: String(maxSort + 1) };
+    if (leftover) row.leftover = 'TRUE';
+    upsert('meals', row);
     const w = wishId ? data().wishes.find((x) => x.id === wishId) : undefined;
     if (w) upsert('wishes', { ...w, meal_id: id, planned_date: date });
   });
@@ -75,6 +85,14 @@ export function unplanWish(w: Wish) {
     const m = data().meals.find((x) => x.id === w.meal_id);
     if (m) remove('meals', m.id);
     upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+  });
+}
+
+/** 残り物にする／作る料理に戻す */
+export function setMealLeftover(date: string, slot: Slot, index: number, leftover: boolean) {
+  batch(() => {
+    const m = mealAt(date, slot, index);
+    if (m) upsert('meals', { ...m, leftover: leftover ? 'TRUE' : 'FALSE', scale: leftover ? '' : m.scale });
   });
 }
 

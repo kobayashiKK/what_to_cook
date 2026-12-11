@@ -161,3 +161,7 @@ textarea.input { min-height: 60px; resize: vertical; }
 .hand.weekly { background: #e6f2ea; color: var(--green); }
 .item.skipped { color: #b5b0a5; }
 .item.skipped .box { border-style: dashed; }
+
+/* 残り物 */
+.chip.left { background: #e6f2ea; color: #2f6b45; }
+.lefttag { font-size: 10px; margin-left: 4px; background: #fff; color: var(--green); border-radius: 6px; padding: 0 5px; }

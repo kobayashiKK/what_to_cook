@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { DishPicker } from '../components/DishPicker';
-import { ScalePicker } from '../components/ScalePicker';
 import { Dialog, Sheet } from '../components/Sheet';
-import { WeekBar } from '../components/WeekBar';
+import { SlotPicker } from '../components/SlotPicker';
 import { addMeal, addWish, removeWish, unplanWish, updateWish } from '../lib/actions';
-import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
+import { mdw, today } from '../lib/dates';
 import { visibleWishes } from '../lib/model';
 import { useStore } from '../lib/store';
-import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot, type Wish } from '../lib/types';
+import { SLOT_NAME, type Wish } from '../lib/types';
 
 /** 食べたいもの（S9）。日にちに関係なく登録し、料理担当が献立に割り振る */
 export function Wishes({ week, adding, setAdding, openDish }: { week: string; adding: boolean; setAdding: (b: boolean) => void; openDish: (id: string) => void }) {
@@ -160,50 +159,15 @@ function WishMenu({ wish, name, onClose, onAssign, onEditDish }: { wish: Wish; n
 
 /** 日にちと朝昼晩を選んで献立に入れる */
 function AssignSheet({ wish, name, initialWeek, onClose }: { wish: Wish; name: string; initialWeek: string; onClose: () => void }) {
-  const t = today();
-  const [week, setWeek] = useState(initialWeek);
-  const [target, setTarget] = useState<{ date: string; slot: Slot } | null>(null);
-  const [scale, setScale] = useState(1);
   return (
-    <Sheet title={`「${name}」をいつ作る？`} onClose={onClose}>
-      <WeekBar week={week} onChange={setWeek} />
-      <div className="assign">
-        {weekDates(week).map((date) => {
-          const dow = dayOfWeek(date);
-          return (
-            <div key={date} className={`arow${date < t ? ' past' : ''}`}>
-              <span className={`d ${dow === 6 ? 'sat' : dow === 0 ? 'sun' : ''}`}>{mdw(date)}</span>
-              {SLOTS.map((slot) => (
-                <button
-                  key={slot}
-                  disabled={date < t}
-                  className={`aslot ${slot}${target?.date === date && target.slot === slot ? ' on' : ''}`}
-                  onClick={() => setTarget({ date, slot })}
-                >
-                  {SLOT_LABEL[slot]}
-                </button>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-      <ScalePicker value={scale} onChange={setScale} />
-      <div className="row">
-        <button className="btn block" onClick={onClose}>
-          やめる
-        </button>
-        <button
-          className="btn primary block"
-          disabled={!target}
-          onClick={() => {
-            if (!target) return;
-            addMeal(target.date, target.slot, wish.dish_id, scale, wish.id);
-            onClose();
-          }}
-        >
-          {target ? `${mdw(target.date)}${SLOT_NAME[target.slot]}に入れる` : '日にちを選ぶ'}
-        </button>
-      </div>
-    </Sheet>
+    <SlotPicker
+      title={`「${name}」をいつ作る？`}
+      initialWeek={initialWeek}
+      onClose={onClose}
+      onSubmit={(target, scale) => {
+        addMeal(target.date, target.slot, wish.dish_id, scale, { wishId: wish.id });
+        onClose();
+      }}
+    />
   );
 }

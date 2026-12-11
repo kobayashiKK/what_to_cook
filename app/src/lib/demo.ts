@@ -106,6 +106,8 @@ function seed(): Data {
   meal(2, 'dinner', '鮭のホイル焼き');
   meal(2, 'dinner', 'ほうれん草のおひたし', '', 2);
   meal(5, 'dinner', 'カレーライス');
+  meal(6, 'lunch', 'カレーライス');
+  d.meals[d.meals.length - 1].leftover = 'TRUE';
   const wish = (dish: string, memo = '', mealDate = '', mealId = '') =>
     d.wishes.push({ id: newId('wsh'), dish_id: dishId.get(dish)!, memo, meal_id: mealId, planned_date: mealDate, updated_at: now, updated_by: by });
   wish('麻婆豆腐', '辛さ控えめで');

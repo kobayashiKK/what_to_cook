@@ -16,7 +16,8 @@ var SHEETS = {
   ingredients: { key: 'id', cols: ['id', 'name', 'section', 'seasoning', 'unit', 'archived', 'updated_at', 'updated_by'] },
   dishes: { key: 'id', cols: ['id', 'name', 'url', 'memo', 'archived', 'updated_at', 'updated_by'] },
   dish_items: { key: 'id', cols: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'] },
-  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by'] },
+  // leftover：'TRUE' なら残り物（買い物リストに入れない）
+  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover'] },
   extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'] },
   checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'] },
   settings: { key: 'key', cols: ['key', 'value', 'updated_at', 'updated_by'] },
@@ -28,7 +29,7 @@ var SHEETS = {
 var DROPDOWNS = {
   ingredients: { seasoning: ['TRUE', 'FALSE'], archived: ['TRUE', 'FALSE'] },
   dishes: { archived: ['TRUE', 'FALSE'] },
-  meals: { slot: ['breakfast', 'lunch', 'dinner'] },
+  meals: { slot: ['breakfast', 'lunch', 'dinner'], leftover: ['TRUE', 'FALSE'] },
   extras: { checked: ['TRUE', 'FALSE'] },
   checks: { checked: ['TRUE', 'FALSE'] },
 };
@@ -82,6 +83,8 @@ function setup() {
     if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, def.cols.length).setValues([def.cols]).setFontWeight('bold');
       sh.setFrozenRows(1);
+    } else {
+      ensureColumns_(sh, name);
     }
     sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).setNumberFormat('@');
     applyDropdowns_(sh, name);
@@ -105,6 +108,16 @@ function showToken() {
 function resetToken() {
   PropertiesService.getScriptProperties().setProperty('APP_TOKEN', randomString_(16));
   showToken();
+}
+
+/** 使っているシートに、新しく増えた列を末尾に足す（既存の列とデータは動かさない） */
+function ensureColumns_(sh, name) {
+  var last = sh.getLastColumn();
+  var header = last ? sh.getRange(1, 1, 1, last).getValues()[0].map(cellToString_) : [];
+  var missing = SHEETS[name].cols.filter(function (c) { return header.indexOf(c) < 0; });
+  if (!missing.length) return header;
+  sh.getRange(1, header.length + 1, 1, missing.length).setNumberFormat('@').setValues([missing]).setFontWeight('bold');
+  return header.concat(missing);
 }
 
 function applyDropdowns_(sh, name) {
@@ -298,7 +311,9 @@ function writeChanges_(changes, now, user, tables) {
   Object.keys(touched).forEach(function (name) {
     var t = tables[name];
     var rows = t.rows.filter(function (r) { return r; });
-    var header = t.header.length ? t.header : SHEETS[name].cols;
+    // 列が足りなければ足してから書く（足りない列の値が黙って消えないように）
+    t.header = t.header.length ? ensureColumns_(t.sh, name) : SHEETS[name].cols;
+    var header = t.header;
     var values = rows.map(function (r) {
       return header.map(function (h) { return h && r[h] != null ? r[h] : ''; });
     });

@@ -19,19 +19,23 @@ export function DishPicker({
   onClose,
   withScale = true,
   withWishes = false,
+  withLeftover = false,
   submitLabel = '追加する',
 }: {
   title: string;
-  onPick: (dishId: string, scale: number, wishId?: string) => void;
+  onPick: (dishId: string, scale: number, opts: { wishId?: string; leftover: boolean }) => void;
   onClose: () => void;
   withScale?: boolean;
   withWishes?: boolean;
+  /** 「残り物として置く」を選べるようにする */
+  withLeftover?: boolean;
   submitLabel?: string;
 }) {
   const { data } = useStore();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<Sel>(null);
   const [scale, setScale] = useState(1);
+  const [leftover, setLeftover] = useState(false);
   const t = today();
   const used = useMemo(() => lastUsed(data, t), [data, t]);
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
@@ -96,12 +100,18 @@ export function DishPicker({
         })}
         {!list.length && !kw && <p className="empty">料理がまだありません。名前を入れて作ってください。</p>}
       </div>
-      {withScale && <ScalePicker value={scale} onChange={setScale} />}
-      <div className="row" style={{ marginTop: withScale ? 0 : 12 }}>
+      {withLeftover && (
+        <label className="check" style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={leftover} onChange={(e) => setLeftover(e.target.checked)} />
+          🍱 残り物として置く（買い物リストに入れない）
+        </label>
+      )}
+      {withScale && !leftover && <ScalePicker value={scale} onChange={setScale} />}
+      <div className="row" style={{ marginTop: withScale && !leftover ? 0 : 12 }}>
         <button className="btn block" onClick={onClose}>
           やめる
         </button>
-        <button className="btn primary block" disabled={!sel} onClick={() => sel && onPick(sel.dishId, scale, sel.wishId)}>
+        <button className="btn primary block" disabled={!sel} onClick={() => sel && onPick(sel.dishId, leftover ? 1 : scale, { wishId: sel.wishId, leftover })}>
           {submitLabel}
         </button>
       </div>

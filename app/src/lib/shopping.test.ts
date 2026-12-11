@@ -160,6 +160,19 @@ describe('buildShopping（§5.4）', () => {
     expect(() => buildShopping(d, W)).not.toThrow();
   });
 
+  it('残り物は買い物リストに入らない（材料なしの注意にも出さない）', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_pork', '2'));
+    d.meals.push({ ...meal('2026-12-14', 'lunch', 'd_pork'), leftover: 'TRUE' });
+    d.dishes.push({ id: 'd_none', name: '材料なし', url: '', memo: '', archived: 'FALSE' });
+    d.meals.push({ ...meal('2026-12-15', 'lunch', 'd_none'), leftover: 'TRUE' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['野菜/玉ねぎ 1 個', '肉/豚肉 500 g']);
+    expect(list.groups[0].lines[0].sources).toHaveLength(1);
+    expect(list.noItemDishes).toEqual([]);
+  });
+
   it('売り場の順番は設定に従う', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'sections');

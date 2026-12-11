@@ -10,6 +10,7 @@
 - `app/src/lib/store.ts`：状態管理。編集は未保存の変更に溜め、保存でまとめて送る。チェック・手で追加・次の土曜分は自動保存。
 - `app/src/lib/shopping.ts`：買い物リストの集計。`model.ts`：いつもの朝食・設定。`actions.ts`：画面からの編集操作。
 - 食べたいもの（`wishes`）：献立に入れると `meal_id`・`planned_date` が入る。献立から外す操作では必ず未割り当てに戻す（`actions.ts`）。
+- 残り物：`meals.leftover = 'TRUE'`。買い物リストに入れない（`shopping.ts`）。列を足すときは `SHEETS` の末尾に。Apps Script が保存時・setup 時に足りない列を末尾に足す（`ensureColumns_`）。
 - `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
 
 ## 約束ごと
