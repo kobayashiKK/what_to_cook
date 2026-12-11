@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { fixture, meal } from './fixtures';
+import { buildShopping, targetDates } from './shopping';
+
+const W = '2026-12-12'; // 土曜
+
+function names(list: ReturnType<typeof buildShopping>) {
+  return list.groups.flatMap((g) => g.lines.map((l) => `${g.section}/${l.name} ${l.qty}${l.checked ? ' ✓' : ''}`));
+}
+
+describe('targetDates（§5.3）', () => {
+  it('基本は土〜金', () => {
+    const ds = targetDates(fixture(), W);
+    expect(ds[0]).toBe('2026-12-12');
+    expect(ds.at(-1)).toBe('2026-12-18');
+    expect(ds).toHaveLength(7);
+  });
+  it('この週で「次の土曜分」オンなら次の土曜を足す', () => {
+    const d = fixture();
+    d.settings.push({ key: `next_sat:${W}`, value: 'TRUE' });
+    const ds = targetDates(d, W);
+    expect(ds).toHaveLength(8);
+    expect(ds.at(-1)).toBe('2026-12-19');
+  });
+  it('前の週で「次の土曜分」オンなら土曜を除く', () => {
+    const d = fixture();
+    d.settings.push({ key: 'next_sat:2026-12-05', value: 'TRUE' });
+    const ds = targetDates(d, W);
+    expect(ds).toHaveLength(6);
+    expect(ds[0]).toBe('2026-12-13');
+  });
+  it('両方オンなら日〜次の土', () => {
+    const d = fixture();
+    d.settings.push({ key: 'next_sat:2026-12-05', value: 'TRUE' });
+    d.settings.push({ key: `next_sat:${W}`, value: 'TRUE' });
+    const ds = targetDates(d, W);
+    expect(ds[0]).toBe('2026-12-13');
+    expect(ds.at(-1)).toBe('2026-12-19');
+    expect(ds).toHaveLength(7);
+  });
+});
+
+describe('buildShopping（§5.4）', () => {
+  it('いつもの朝食は 7 日分入る（米 7 合・卵 14 個）', () => {
+    const list = buildShopping(fixture(), W);
+    expect(names(list)).toEqual(['卵/卵 14 個', '米/米 7 合']);
+  });
+
+  it('同じ食材・同じ単位は合計し、倍率を掛ける。調味料は出ない。文字の分量は添える', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_oyako', '2'));
+    d.meals.push(meal('2026-12-15', 'dinner', 'd_pork'));
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['野菜/玉ねぎ 1.5 個', '野菜/三つ葉 少々', '肉/鶏もも肉 600 g', '肉/豚肉 250 g', '卵/卵 6 個']);
+    const onion = list.groups[0].lines[0];
+    expect(onion.sources.map((s) => `${s.dishName}×${s.scale} ${s.qty}`)).toEqual(['親子丼×2 1 個', '生姜焼き×1 1/2 個']);
+  });
+
+  it('単位が違えば別の行。売り場が無い食材は「その他」', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-14', 'dinner', 'd_pork'));
+    d.meals.push(meal('2026-12-16', 'dinner', 'd_pork2'));
+    expect(names(buildShopping(d, W))).toEqual(['野菜/玉ねぎ 1/2 個', '肉/豚肉 250 g', '肉/豚肉 1 パック', 'その他/謎の食材 1 個']);
+  });
+
+  it('対象期間の外の献立は入らない', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-11', 'dinner', 'd_pork')); // 前の週の金曜
+    d.meals.push(meal('2026-12-19', 'dinner', 'd_pork')); // 次の週の土曜
+    expect(buildShopping(d, W).total).toBe(0);
+    d.settings.push({ key: `next_sat:${W}`, value: 'TRUE' });
+    expect(buildShopping(d, W).total).toBe(2);
+  });
+
+  it('手で変えた日の朝食は、いつもの朝食ではなく実際の行を使う', () => {
+    const d = fixture();
+    d.settings.push({ key: 'breakfast_custom:2026-12-13', value: 'TRUE' }); // 日曜は朝食なし
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['卵/卵 12 個', '米/米 6 合']);
+  });
+
+  it('チェックは週＋食材＋単位で効き、チェック済みは売り場の末尾', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_oyako'));
+    d.checks.push({ key: `${W}|i_onion|個`, week: W, ingredient_id: 'i_onion', unit: '個', checked: 'TRUE' });
+    d.checks.push({ key: `2026-12-05|i_chicken|g`, week: '2026-12-05', ingredient_id: 'i_chicken', unit: 'g', checked: 'TRUE' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['野菜/三つ葉 少々', '野菜/玉ねぎ 1/2 個 ✓', '肉/鶏もも肉 300 g', '卵/卵 3 個']);
+    expect(list.remaining).toBe(3);
+    expect(list.total).toBe(4);
+  });
+
+  it('手で追加した物は同じ売り場に混ざる。その週の分だけ', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.extras.push({ id: 'x1', week: W, name: 'ベビー用ヨーグルト', qty: '2', unit: '個', section: '乳製品', ingredient_id: '', checked: 'FALSE' });
+    d.extras.push({ id: 'x2', week: W, name: '電池', qty: '', unit: '', section: '', ingredient_id: '', checked: 'TRUE' });
+    d.extras.push({ id: 'x3', week: '2026-12-19', name: '別の週', qty: '', unit: '', section: '乳製品', ingredient_id: '', checked: 'FALSE' });
+    expect(names(buildShopping(d, W))).toEqual(['乳製品/ベビー用ヨーグルト 2 個', 'その他/電池  ✓']);
+  });
+
+  it('単位なしの「少々」は、同じ食材のほかの行にまとめる', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.dishes.push({ id: 'd_a', name: 'A', url: '', memo: '', archived: 'FALSE' }, { id: 'd_b', name: 'B', url: '', memo: '', archived: 'FALSE' });
+    d.dish_items.push(
+      { id: 'a1', dish_id: 'd_a', ingredient_id: 'i_mitsuba', qty: '1', unit: '束', sort: '1' },
+      { id: 'b1', dish_id: 'd_b', ingredient_id: 'i_mitsuba', qty: '適量', unit: '', sort: '1' },
+    );
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_b'));
+    d.meals.push(meal('2026-12-14', 'dinner', 'd_a'));
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['野菜/三つ葉 1 束＋適量']);
+    expect(list.groups[0].lines[0].sources.map((s) => s.dishName)).toEqual(['B', 'A']);
+  });
+
+  it('売り場の順番は設定に従う', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'sections');
+    d.settings.push({ key: 'sections', value: '米,卵' });
+    expect(buildShopping(d, W).groups.map((g) => g.section)).toEqual(['米', '卵']);
+  });
+});

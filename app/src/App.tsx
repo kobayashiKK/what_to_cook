@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { Dialog, Sheet } from './components/Sheet';
+import { addDays, defaultWeek } from './lib/dates';
+import { describePending } from './lib/pending';
+import { discardPending, dismissError, ensureRange, getState, reload, resolveByOverwrite, resolveByReload, save, useStore } from './lib/store';
+import { DishEdit } from './screens/DishEdit';
+import { Dishes } from './screens/Dishes';
+import { Ingredients } from './screens/Ingredients';
+import { Settings } from './screens/Settings';
+import { Setup } from './screens/Setup';
+import { Shopping } from './screens/Shopping';
+import { Week } from './screens/Week';
+
+type Tab = 'week' | 'shop' | 'dishes' | 'settings';
+type Page = { kind: 'dish'; id: string | null } | { kind: 'ingredients' } | null;
+
+const TABS: { id: Tab; icon: string; label: string }[] = [
+  { id: 'week', icon: '🍳', label: '献立' },
+  { id: 'shop', icon: '🛒', label: '買い物' },
+  { id: 'dishes', icon: '📖', label: '料理' },
+  { id: 'settings', icon: '⚙︎', label: '設定' },
+];
+
+export function App() {
+  const s = useStore();
+  const [tab, setTab] = useState<Tab>('week');
+  const [week, setWeek] = useState(defaultWeek);
+  const [page, setPage] = useState<Page>(null);
+  const [shopAdding, setShopAdding] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const pendingList = Object.values(s.pending);
+
+  // 起動時に読み込み、アプリが前面に戻ったら（未保存が無ければ）読み直す
+  useEffect(() => {
+    if (!getState().conn) return;
+    void reload();
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && !Object.keys(getState().pending).length) void reload();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [s.conn?.url]);
+
+  // 表示する週（と次の土曜）が読込範囲の外なら読み足す
+  useEffect(() => {
+    void ensureRange(week, addDays(week, 7));
+  }, [week, s.range]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, page]);
+
+  if (!s.conn) return <Setup />;
+
+  if (page?.kind === 'dish') return <div className="app"><DishEdit id={page.id} onDone={() => setPage(null)} /></div>;
+  if (page?.kind === 'ingredients') return <div className="app"><Ingredients onBack={() => setPage(null)} /></div>;
+
+  const title = TABS.find((t) => t.id === tab)!.label;
+
+  return (
+    <div className="app">
+      <header className="hdr">
+        <h1>{title}</h1>
+        {tab === 'shop' && (
+          <button className="btn" onClick={() => setShopAdding(true)}>
+            ＋ 手で追加
+          </button>
+        )}
+        {tab === 'dishes' && (
+          <button className="btn" onClick={() => setPage({ kind: 'dish', id: null })}>
+            ＋ 新しい料理
+          </button>
+        )}
+        <button className="btn" aria-label="最新を読み込む" disabled={s.loading || pendingList.length > 0} onClick={() => reload()} title={pendingList.length ? '保存してから読み込めます' : ''}>
+          <span className={s.loading ? 'spin' : ''}>↻</span>
+        </button>
+        {pendingList.length > 0 && (
+          <button className="btn primary" disabled={s.saving} onClick={() => setConfirmSave(true)}>
+            {s.saving ? '保存中…' : `保存（${pendingList.length}）`}
+          </button>
+        )}
+      </header>
+      {s.error && (
+        <div className="banner err">
+          <span>{s.error}</span>
+          <button className="btn" onClick={dismissError}>
+            閉じる
+          </button>
+        </div>
+      )}
+      {s.missingColumns.length > 0 && (
+        <div className="banner warn">
+          <span>スプレッドシートに無い列があります：{s.missingColumns.join('、')}。シートの 1 行目の末尾に列名を足してください。</span>
+        </div>
+      )}
+      {s.conn.url === 'demo' && (
+        <div className="banner warn">
+          <span>デモモードです。データはこの端末にだけ残ります。</span>
+        </div>
+      )}
+
+      <main className="content">
+        {tab === 'week' && <Week week={week} setWeek={setWeek} openDish={(id) => setPage({ kind: 'dish', id })} />}
+        {tab === 'shop' && <Shopping week={week} setWeek={setWeek} adding={shopAdding} setAdding={setShopAdding} />}
+        {tab === 'dishes' && <Dishes openDish={(id) => setPage({ kind: 'dish', id })} />}
+        {tab === 'settings' && <Settings openIngredients={() => setPage({ kind: 'ingredients' })} />}
+      </main>
+
+      <nav className="tabs">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            <b>{t.icon}</b>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {confirmSave && (
+        <Sheet title={`スプレッドシートに保存（${pendingList.length} 件）`} onClose={() => setConfirmSave(false)}>
+          <ul className="pendinglist">
+            {pendingList.map((p) => (
+              <li key={`${p.sheet}:${p.key}`}>{describePending(p, s.data, s.server)}</li>
+            ))}
+          </ul>
+          <button
+            className="btn primary block"
+            disabled={s.saving}
+            onClick={async () => {
+              setConfirmSave(false);
+              await save();
+            }}
+          >
+            保存する
+          </button>
+          <button
+            className="danger-link"
+            onClick={() => {
+              discardPending();
+              setConfirmSave(false);
+            }}
+          >
+            変更をすべて取り消す
+          </button>
+        </Sheet>
+      )}
+
+      {s.conflicts && (
+        <Dialog title="ほかの人が先に変更していました">
+          <p className="note">
+            {s.conflicts.length} 件の行が、読み込んだあとにほかの端末で変更されています。どうしますか？
+          </p>
+          <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => resolveByReload()}>
+            最新を読み込む（自分の変更は載せ直す）
+          </button>
+          <p className="note">最新の内容を確認してから、もう一度「保存」を押します。</p>
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => resolveByOverwrite()}>
+            自分の変更で上書き保存
+          </button>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,25 @@
+# CLAUDE.md
+
+## このリポジトリ
+献立と買い物リストのアプリ。スプレッドシート × Apps Script × ブラウザアプリ（GitHub Pages）の構成。
+仕様の正は `docs/basic-design.md`。仕様を変えたら設計書と `docs/test-spec.md` も直す。
+
+## 構成
+- `gas/Code.gs`：Apps Script（ping / getAll / getRange / save、合言葉、楽観ロック）。列の正は `SHEETS`。
+- `app/src/lib/types.ts`：行型と `COLUMNS`（`SHEETS` とそろえる）。
+- `app/src/lib/store.ts`：状態管理。編集は未保存の変更に溜め、保存でまとめて送る。チェック・手で追加・次の土曜分は自動保存。
+- `app/src/lib/shopping.ts`：買い物リストの集計。`model.ts`：いつもの朝食・設定。`actions.ts`：画面からの編集操作。
+- `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
+
+## 約束ごと
+- 値はすべて文字列。日付は `YYYY-MM-DD`、真偽は `'TRUE'`/`'FALSE'`。
+- 週は土曜始まり（`weekStart`）。
+- Apps Script へは `Content-Type: text/plain` で POST（`application/json` は CORS で失敗する）。
+- 型チェックは `tsc --noEmit` だけ（`src/` に `.js` を出さない）。
+- `today()` に依存するテストは `vi.useFakeTimers()` + `vi.setSystemTime()`。
+- 既存の動きを説明するときは、先にコードを読んで `ファイル:行` を示す。
+- URL・合言葉・個人データはコミットしない。
+- `Code.gs` を変えたら、ユーザーに「新バージョン」での再デプロイを伝える。
+
+## コマンド
+`cd app && npm test` / `npm run build` / `npm run dev`

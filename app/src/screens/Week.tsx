@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { DishPicker } from '../components/DishPicker';
+import { ScalePicker } from '../components/ScalePicker';
+import { Sheet } from '../components/Sheet';
+import { WeekBar } from '../components/WeekBar';
+import { addMeal, removeMeal, restoreBreakfast, setMealScale } from '../lib/actions';
+import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
+import { breakfastDefault, isBreakfastCustom, slotEntries } from '../lib/model';
+import { scaleLabel } from '../lib/qty';
+import { useStore } from '../lib/store';
+import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
+
+interface Target {
+  date: string;
+  slot: Slot;
+}
+
+export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: string) => void; openDish: (id: string) => void }) {
+  const { data } = useStore();
+  const [adding, setAdding] = useState<Target | null>(null);
+  const [menu, setMenu] = useState<(Target & { index: number }) | null>(null);
+  const t = today();
+  const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
+  const hasDefault = breakfastDefault(data).length > 0;
+
+  const menuEntry = menu ? slotEntries(data, menu.date, menu.slot)[menu.index] : undefined;
+  const menuDish = menuEntry ? data.dishes.find((d) => d.id === menuEntry.dish_id) : undefined;
+
+  return (
+    <>
+      <WeekBar week={week} onChange={setWeek} />
+      {weekDates(week).map((date) => {
+        const dow = dayOfWeek(date);
+        const custom = isBreakfastCustom(data, date);
+        return (
+          <div key={date} className={`day${date === t ? ' today' : ''}${date < t ? ' past' : ''}`}>
+            <h3>
+              <span className={dow === 6 ? 'sat' : dow === 0 ? 'sun' : ''}>{mdw(date)}</span>
+              {date === t && <span className="tag">今日</span>}
+            </h3>
+            {SLOTS.map((slot) => {
+              const entries = slotEntries(data, date, slot);
+              const isDef = entries.length > 0 && entries[0].isDefault;
+              return (
+                <div className="slot" key={slot}>
+                  <span className={`sl ${slot}`}>{SLOT_LABEL[slot]}</span>
+                  {entries.map((e, i) => (
+                    <button
+                      key={e.meal?.id ?? `def${i}`}
+                      className={`chip${e.isDefault ? ' def' : ''}`}
+                      onClick={() => setMenu({ date, slot, index: i })}
+                    >
+                      {dishName(e.dish_id)}
+                      {e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
+                    </button>
+                  ))}
+                  {isDef && <span className="deflabel">いつもの</span>}
+                  <button className="add" aria-label={`${mdw(date)}${SLOT_NAME[slot]}に追加`} onClick={() => setAdding({ date, slot })}>
+                    ＋
+                  </button>
+                  {slot === 'breakfast' && custom && hasDefault && (
+                    <button className="btn ghost" style={{ fontSize: 11, marginLeft: 'auto' }} onClick={() => restoreBreakfast(date)}>
+                      いつもの朝食に戻す
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+
+      {adding && (
+        <DishPicker
+          title={`${mdw(adding.date)}${SLOT_NAME[adding.slot]}に追加`}
+          onClose={() => setAdding(null)}
+          onPick={(dishId, scale) => {
+            addMeal(adding.date, adding.slot, dishId, scale);
+            setAdding(null);
+          }}
+        />
+      )}
+
+      {menu && menuEntry && (
+        <Sheet
+          title={
+            <>
+              {mdw(menu.date)}
+              {SLOT_NAME[menu.slot]}：{dishName(menuEntry.dish_id)}
+            </>
+          }
+          onClose={() => setMenu(null)}
+        >
+          {menuEntry.isDefault && <p className="note">いつもの朝食です。変えると、この日だけ手で変えた朝食になります。</p>}
+          <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
+          <div className="menu">
+            {menuDish?.url && (
+              <button onClick={() => window.open(menuDish.url, '_blank', 'noopener')}>レシピを開く ↗</button>
+            )}
+            {menuDish && (
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  openDish(menuDish.id);
+                }}
+              >
+                料理を編集する
+              </button>
+            )}
+            <button
+              className="danger"
+              onClick={() => {
+                removeMeal(menu.date, menu.slot, menu.index);
+                setMenu(null);
+              }}
+            >
+              この枠から外す
+            </button>
+          </div>
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setMenu(null)}>
+            閉じる
+          </button>
+        </Sheet>
+      )}
+    </>
+  );
+}

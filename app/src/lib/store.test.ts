@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { addMeal, removeMeal, restoreBreakfast, setMealScale, toggleLine } from './actions';
+import { demoHandle } from './demo';
+import { fixture } from './fixtures';
+import { slotEntries } from './model';
+import { buildShopping } from './shopping';
+import * as store from './store';
+
+const D = '2026-12-14';
+
+beforeEach(() => {
+  localStorage.clear();
+  store.__resetForTest({ server: fixture() });
+});
+
+describe('いつもの朝食（§5.2）', () => {
+  it('手で変えていない日は、いつもの朝食を表示し、シートには書かない', () => {
+    const e = slotEntries(store.getState().data, D, 'breakfast');
+    expect(e.map((x) => x.dish_id)).toEqual(['d_rice', 'd_egg']);
+    expect(e.every((x) => x.isDefault)).toBe(true);
+    expect(store.getState().data.meals).toHaveLength(0);
+  });
+
+  it('朝に料理を足すと、いつもの朝食を書き出してから足し、手で変えた印を付ける', () => {
+    addMeal(D, 'breakfast', 'd_oyako', 1);
+    const s = store.getState();
+    expect(slotEntries(s.data, D, 'breakfast').map((x) => x.dish_id)).toEqual(['d_rice', 'd_egg', 'd_oyako']);
+    expect(s.data.meals.filter((m) => m.date === D)).toHaveLength(3);
+    expect(s.data.settings.find((x) => x.key === `breakfast_custom:${D}`)?.value).toBe('TRUE');
+    // 1 回の操作で、行 3 つ＋設定 1 つが未保存になる
+    expect(Object.keys(s.pending)).toHaveLength(4);
+  });
+
+  it('いつもの朝食の 1 品を外すと、残りの 1 品だけになる', () => {
+    removeMeal(D, 'breakfast', 1);
+    expect(slotEntries(store.getState().data, D, 'breakfast').map((x) => x.dish_id)).toEqual(['d_rice']);
+  });
+
+  it('全部外すと朝食なし（いつもの朝食は出ない）', () => {
+    removeMeal(D, 'breakfast', 0);
+    removeMeal(D, 'breakfast', 0);
+    expect(slotEntries(store.getState().data, D, 'breakfast')).toEqual([]);
+  });
+
+  it('倍率を変えられる', () => {
+    setMealScale(D, 'breakfast', 0, 2);
+    expect(slotEntries(store.getState().data, D, 'breakfast')[0].scale).toBe(2);
+  });
+
+  it('「いつもの朝食に戻す」で元に戻り、未保存の変更も消える（保存前なら）', () => {
+    addMeal(D, 'breakfast', 'd_oyako', 1);
+    restoreBreakfast(D);
+    const s = store.getState();
+    expect(slotEntries(s.data, D, 'breakfast').every((x) => x.isDefault)).toBe(true);
+    expect(Object.keys(s.pending)).toHaveLength(0);
+  });
+});
+
+describe('保存と競合（デモの疑似サーバーで）', () => {
+  beforeEach(async () => {
+    vi.useRealTimers();
+    // 疑似サーバーを用意して、その内容で store を始める
+    await demoHandle({ action: 'ping' });
+    const res = await demoHandle({ action: 'getAll', from: '2000-01-01', to: '2100-01-01' });
+    if (!res.ok) throw new Error();
+    store.__resetForTest({ server: { ...fixture(), ...res.data } as never, conn: { url: 'demo', token: '', name: 'A' } });
+  });
+
+  it('保存すると未保存が空になり、updated_at と updated_by が付く', async () => {
+    const dish = store.getState().data.dishes[0];
+    addMeal(D, 'dinner', dish.id, 1);
+    expect(await store.save()).toBe(true);
+    const s = store.getState();
+    expect(Object.keys(s.pending)).toHaveLength(0);
+    const m = s.server.meals.find((x) => x.date === D && x.slot === 'dinner')!;
+    expect(m.updated_by).toBe('A');
+    expect(m.updated_at).toBeTruthy();
+  });
+
+  it('もう 1 人が先に同じ行を変えていたら競合。上書きも、載せ直しもできる', async () => {
+    const dish = store.getState().data.dishes[0];
+    // もう 1 人が料理名を変える
+    await demoHandle({ action: 'save', user: 'B', changes: [{ sheet: 'dishes', op: 'upsert', key: dish.id, row: { name: 'Bの名前' }, base_updated_at: dish.updated_at }] });
+    await new Promise((r) => setTimeout(r, 5));
+    store.upsert('dishes', { ...dish, name: 'Aの名前' });
+    expect(await store.save()).toBe(false);
+    expect(store.getState().conflicts?.[0].key).toBe(dish.id);
+
+    await store.resolveByReload();
+    expect(store.getState().conflicts).toBeNull();
+    expect(store.getState().data.dishes.find((d) => d.id === dish.id)?.name).toBe('Aの名前'); // 自分の変更は残る
+    expect(await store.save()).toBe(true);
+    expect(store.getState().server.dishes.find((d) => d.id === dish.id)?.name).toBe('Aの名前');
+  });
+
+  it('チェックは自動で保存され、競合を判定しない', async () => {
+    vi.useFakeTimers();
+    const W = '2026-12-12';
+    const list = buildShopping(store.getState().data, W);
+    toggleLine(W, list.groups[0].lines[0]);
+    expect(Object.keys(store.getState().pending)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(3500);
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(Object.keys(store.getState().pending)).toHaveLength(0);
+    expect(buildShopping(store.getState().data, W).remaining).toBe(list.remaining - 1);
+  });
+});
