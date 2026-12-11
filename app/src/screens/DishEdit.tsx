@@ -67,7 +67,7 @@ export function DishEdit({ id, onDone }: { id: string | null; onDone: () => void
           <textarea className="input" value={memo} onChange={(e) => setMemo(e.target.value)} />
         </div>
         <div className="field">
-          <label>材料（1 回分）</label>
+          <label>材料（1 回に作る量）</label>
           {items.map((it, i) => {
             const g = ing(it.ingredient_id);
             return (
@@ -87,7 +87,7 @@ export function DishEdit({ id, onDone }: { id: string | null; onDone: () => void
           <button className="btn" style={{ marginTop: 4 }} onClick={() => setPicking(-1)}>
             ＋ 材料を追加
           </button>
-          <p className="note">「調味料」の食材は買い物リストに出ません。分量は 300・1.5・1/2 のような数字か、少々などの文字で入力します。</p>
+          <p className="note">家族で食べる 1 回分の量を入れます（人数の設定はありません）。多めに作る日は献立で倍率を付けます。「調味料」の食材は買い物リストに出ません。分量は 300・1.5・1/2 のような数字か、少々などの文字で入力します。</p>
         </div>
         {dish && !isTrue(dish.archived) && (
           <button className="danger-link" onClick={() => setConfirmDelete(true)}>

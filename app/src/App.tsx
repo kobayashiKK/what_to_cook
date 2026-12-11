@@ -16,8 +16,8 @@ type Tab = 'week' | 'wish' | 'shop' | 'dishes' | 'settings';
 type Page = { kind: 'dish'; id: string | null } | { kind: 'ingredients' } | null;
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'week', icon: '🍳', label: '献立' },
   { id: 'wish', icon: '🙋', label: '食べたい' },
+  { id: 'week', icon: '🍳', label: '献立' },
   { id: 'shop', icon: '🛒', label: '買い物' },
   { id: 'dishes', icon: '📖', label: '料理' },
   { id: 'settings', icon: '⚙︎', label: '設定' },
@@ -110,7 +110,7 @@ export function App() {
       <main className="content">
         {tab === 'week' && <Week week={week} setWeek={setWeek} openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'wish' && <Wishes week={week} adding={wishAdding} setAdding={setWishAdding} openDish={(id) => setPage({ kind: 'dish', id })} />}
-        {tab === 'shop' && <Shopping week={week} setWeek={setWeek} adding={shopAdding} setAdding={setShopAdding} />}
+        {tab === 'shop' && <Shopping week={week} setWeek={setWeek} adding={shopAdding} setAdding={setShopAdding} openSettings={() => setTab('settings')} />}
         {tab === 'dishes' && <Dishes openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'settings' && <Settings openIngredients={() => setPage({ kind: 'ingredients' })} />}
       </main>

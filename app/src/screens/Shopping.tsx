@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addExtra, removeExtra, setNextSat, toggleLine, updateExtra } from '../lib/actions';
+import { addExtra, removeExtra, setNextSat, setRegularSkipped, toggleLine, updateExtra } from '../lib/actions';
 import { addDays, md, mdw, weekdayLabel } from '../lib/dates';
 import { includesNextSat, sections } from '../lib/model';
 import { buildShopping, type Line } from '../lib/shopping';
@@ -11,11 +11,12 @@ import { OTHER_SECTION, SLOT_NAME, type Extra } from '../lib/types';
 
 const POLL_MS = 30000;
 
-export function Shopping({ week, setWeek, adding, setAdding }: { week: string; setWeek: (w: string) => void; adding: boolean; setAdding: (b: boolean) => void }) {
+export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { week: string; setWeek: (w: string) => void; adding: boolean; setAdding: (b: boolean) => void; openSettings: () => void }) {
   const { data } = useStore();
   const list = useMemo(() => buildShopping(data, week), [data, week]);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Extra | null>(null);
+  const [regular, setRegular] = useState<Line | null>(null);
   const nextSat = includesNextSat(data, week);
   const prevNextSat = includesNextSat(data, addDays(week, -7));
 
@@ -71,13 +72,29 @@ export function Shopping({ week, setWeek, adding, setAdding }: { week: string; s
                 line={l}
                 open={open === l.key}
                 onToggle={() => toggleLine(week, l)}
-                onOpen={() => (l.kind === 'extra' ? setEditing(l.extra!) : setOpen(open === l.key ? null : l.key))}
+                onOpen={() => (l.kind === 'extra' ? setEditing(l.extra!) : l.kind === 'regular' ? setRegular(l) : setOpen(open === l.key ? null : l.key))}
               />
             ))}
           </div>
         </div>
       ))}
       {!list.total && <p className="empty">この週の買い物はまだありません。<br />献立に料理を置くと、材料がここに出ます。</p>}
+
+      {regular && (
+        <Sheet title={`毎週買う物：${regular.name}`} onClose={() => setRegular(null)}>
+          <div className="menu">
+            {regular.skipped ? (
+              <button onClick={() => (setRegularSkipped(week, regular, false), setRegular(null))}>今週も買う</button>
+            ) : (
+              <button onClick={() => (setRegularSkipped(week, regular, true), setRegular(null))}>今週は買わない（家にある）</button>
+            )}
+            <button onClick={() => (setRegular(null), openSettings())}>毎週買う物を編集する（設定）</button>
+          </div>
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setRegular(null)}>
+            閉じる
+          </button>
+        </Sheet>
+      )}
 
       {adding && <ExtraForm title="手で追加" onClose={() => setAdding(false)} onSave={(x) => (addExtra(week, x), setAdding(false))} />}
       {editing && (
@@ -96,14 +113,15 @@ export function Shopping({ week, setWeek, adding, setAdding }: { week: string; s
 function LineRow({ line, open, onToggle, onOpen }: { line: Line; open: boolean; onToggle: () => void; onOpen: () => void }) {
   return (
     <>
-      <div className={`item${line.checked ? ' done' : ''}`}>
+      <div className={`item${line.checked ? ' done' : ''}${line.skipped ? ' skipped' : ''}`}>
         <button className="box" aria-label={`${line.name}をチェック`} onClick={onToggle} />
         <span className="nm" onClick={onOpen}>
           {line.name}
           {line.kind === 'extra' && <span className="hand">手</span>}
+          {line.kind === 'regular' && <span className="hand weekly">毎週</span>}
         </span>
         <span className="qty" onClick={onOpen}>
-          {line.qty}
+          {line.skipped ? '今週はなし' : line.qty}
         </span>
       </div>
       {open && line.sources.length > 0 && (

@@ -1,7 +1,7 @@
 // 買い物リストの集計（設計書 §5.3〜5.5）。
 
 import { addDays, weekDates } from './dates';
-import { includesNextSat, sections, slotEntries } from './model';
+import { includesNextSat, regulars, sections, slotEntries } from './model';
 import { formatQty, parseQty } from './qty';
 import { isTrue, OTHER_SECTION, SLOTS, type Data, type Extra, type Slot } from './types';
 
@@ -24,13 +24,15 @@ export interface Source {
 }
 
 export interface Line {
-  kind: 'auto' | 'extra';
+  kind: 'auto' | 'extra' | 'regular';
   key: string; // auto: checkKey / extra: extra.id
   name: string;
   section: string;
   qty: string; // 表示用（単位込み）
   checked: boolean;
-  ingredient_id: string;
+  /** 毎週買う物を「今週は買わない」にした */
+  skipped: boolean;
+  ingredient_id: string; // regular のときは毎週買う物の id
   unit: string;
   sources: Source[];
   extra?: Extra;
@@ -64,6 +66,9 @@ function itemQty(raw: string, scale: number): { n: number | null; text: string |
   const t = (raw ?? '').trim();
   return { n: null, text: t || null };
 }
+
+/** 並び順：未チェック → チェック済み → 今週は買わない */
+const rank = (l: Line) => (l.skipped ? 2 : l.checked ? 1 : 0);
 
 export function buildShopping(data: Data, week: string): ShoppingList {
   const dates = targetDates(data, week);
@@ -131,6 +136,7 @@ export function buildShopping(data: Data, week: string): ShoppingList {
       section,
       qty: qtyText(a.sum, a.texts, a.unit),
       checked: isTrue(checks.get(key)?.checked),
+      skipped: false,
       ingredient_id: a.ingredient_id,
       unit: a.unit,
       sources: a.sources,
@@ -145,10 +151,30 @@ export function buildShopping(data: Data, week: string): ShoppingList {
       section: order.includes(x.section) ? x.section : OTHER_SECTION,
       qty: n != null ? qtyText(n, [], x.unit) : qtyText(null, x.qty.trim() ? [x.qty.trim()] : [], x.unit) + (x.qty.trim() && x.unit ? ` ${x.unit}` : ''),
       checked: isTrue(x.checked),
+      skipped: false,
       ingredient_id: x.ingredient_id,
       unit: x.unit,
       sources: [],
       extra: x,
+    });
+  }
+
+  // 毎週買う物（チェックは checks に「週|毎週買う物の id|」で持つ。'SKIP' は今週は買わない）
+  for (const r of regulars(data)) {
+    const key = checkKey(week, r.id, '');
+    const c = checks.get(key)?.checked;
+    const n = parseQty(r.qty);
+    lines.push({
+      kind: 'regular',
+      key,
+      name: r.name,
+      section: order.includes(r.section) ? r.section : OTHER_SECTION,
+      qty: n != null ? qtyText(n, [], r.unit) : [r.qty.trim(), r.unit].filter(Boolean).join(' '),
+      checked: isTrue(c),
+      skipped: c === 'SKIP',
+      ingredient_id: r.id,
+      unit: '',
+      sources: [],
     });
   }
 
@@ -157,14 +183,15 @@ export function buildShopping(data: Data, week: string): ShoppingList {
   for (const section of groupOrder) {
     const ls = lines
       .filter((l) => l.section === section)
-      .sort((a, b) => Number(a.checked) - Number(b.checked) || a.name.localeCompare(b.name, 'ja'));
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ja'));
     if (ls.length) groups.push({ section, lines: ls });
   }
+  const active = lines.filter((l) => !l.skipped);
   return {
     dates,
     groups,
-    total: lines.length,
-    remaining: lines.filter((l) => !l.checked).length,
+    total: active.length,
+    remaining: active.filter((l) => !l.checked).length,
     noItemDishes,
   };
 }

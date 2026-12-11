@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealScale, toggleLine, unplanWish } from './actions';
+import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealScale, setRegulars, setRegularSkipped, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { dishInUse, slotEntries, visibleWishes, wishStatus } from './model';
@@ -187,5 +187,21 @@ describe('食べたいもの', () => {
     addWish('d_pork2');
     expect(dishInUse(store.getState().data, 'd_pork2')).toBe(true);
     vi.useRealTimers();
+  });
+});
+
+describe('毎週買う物', () => {
+  const W = '2026-12-12';
+  it('チェック → 外す、今週は買わない → チェックで買うに戻る', () => {
+    setRegulars([{ id: 'r1', name: 'おむつ', qty: '1', unit: 'パック', section: '日用品' }]);
+    const line = () => buildShopping(store.getState().data, W).groups.flatMap((g) => g.lines).find((l) => l.kind === 'regular')!;
+    toggleLine(W, line());
+    expect(line().checked).toBe(true);
+    toggleLine(W, line());
+    expect(line().checked).toBe(false);
+    setRegularSkipped(W, line(), true);
+    expect(line().skipped).toBe(true);
+    toggleLine(W, line());
+    expect([line().checked, line().skipped]).toEqual([true, false]);
   });
 });

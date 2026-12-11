@@ -44,10 +44,11 @@ export function describePending(p: Pending, data: Data, server: Data): string {
       else if (p.key.startsWith('next_sat:')) what = `${mdw(p.key.slice(9))}の週：次の土曜分`;
       else if (p.key === 'breakfast_default') what = 'いつもの朝食';
       else if (p.key === 'sections') what = '売り場の順番';
+      else if (p.key === 'regulars') what = '毎週買う物';
       else what = p.key;
       break;
     case 'checks':
-      what = data.ingredients.find((i) => i.id === row.ingredient_id)?.name ?? '';
+      what = data.ingredients.find((i) => i.id === row.ingredient_id)?.name ?? (row.checked === 'SKIP' ? '今週は買わない' : '');
       break;
   }
   return `${SHEET_LABEL[p.sheet]}を${verb}${what ? `：${what}` : ''}`;

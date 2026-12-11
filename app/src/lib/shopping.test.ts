@@ -128,6 +128,38 @@ describe('buildShopping（§5.4）', () => {
     expect(buildShopping(fixture(), W).noItemDishes).toEqual([]);
   });
 
+  it('毎週買う物は毎週のリストに入り、チェックはその週だけ。今週は買わないは末尾で数に入らない', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.settings.push({
+      key: 'regulars',
+      value: JSON.stringify([
+        { id: 'r1', name: 'おむつ', qty: '1', unit: 'パック', section: '日用品' },
+        { id: 'r2', name: '牛乳', qty: '2', unit: '本', section: '乳製品' },
+        { id: 'r3', name: '電池', qty: '', unit: '', section: '' },
+      ]),
+    });
+    expect(names(buildShopping(d, W))).toEqual(['日用品/おむつ 1 パック', '乳製品/牛乳 2 本', 'その他/電池 ']);
+    d.checks.push({ key: `${W}|r1|`, week: W, ingredient_id: 'r1', unit: '', checked: 'TRUE' });
+    d.checks.push({ key: `${W}|r2|`, week: W, ingredient_id: 'r2', unit: '', checked: 'SKIP' });
+    const list = buildShopping(d, W);
+    expect(list.groups.flatMap((g) => g.lines.map((l) => [l.name, l.checked, l.skipped]))).toEqual([
+      ['おむつ', true, false],
+      ['牛乳', false, true],
+      ['電池', false, false],
+    ]);
+    expect(list.total).toBe(2);
+    expect(list.remaining).toBe(1);
+    // 次の週はまっさら
+    expect(buildShopping(d, '2026-12-19').remaining).toBe(3);
+  });
+
+  it('毎週買う物の設定が壊れていても落ちない', () => {
+    const d = fixture();
+    d.settings.push({ key: 'regulars', value: '{壊れた' });
+    expect(() => buildShopping(d, W)).not.toThrow();
+  });
+
   it('売り場の順番は設定に従う', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'sections');

@@ -156,3 +156,8 @@ textarea.input { min-height: 60px; resize: vertical; }
 .aslot.breakfast.on { background: var(--b); }
 .aslot.lunch.on { background: var(--l); }
 .aslot.dinner.on { background: var(--d); }
+
+/* 毎週買う物 */
+.hand.weekly { background: #e6f2ea; color: var(--green); }
+.item.skipped { color: #b5b0a5; }
+.item.skipped .box { border-style: dashed; }

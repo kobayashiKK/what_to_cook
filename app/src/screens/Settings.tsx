@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Dialog, Sheet } from '../components/Sheet';
-import { setBreakfastDefault, setSections } from '../lib/actions';
+import { setBreakfastDefault, setRegulars, setSections } from '../lib/actions';
 import { resetDemo } from '../lib/demo';
-import { breakfastDefault, sections } from '../lib/model';
+import { breakfastDefault, regulars, sections, type Regular } from '../lib/model';
+import { newId } from '../lib/ids';
 import { scaleLabel } from '../lib/qty';
 import { disconnect, getState, setName, useStore } from '../lib/store';
 import { OTHER_SECTION } from '../lib/types';
@@ -16,6 +17,8 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
   const [addingBf, setAddingBf] = useState(false);
   const [bfMenu, setBfMenu] = useState<number | null>(null);
   const [editSecs, setEditSecs] = useState(false);
+  const [editRegular, setEditRegular] = useState<Regular | 'new' | null>(null);
+  const regs = regulars(data);
   const [editName, setEditName] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
@@ -39,6 +42,26 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
         </div>
         <p className="note">手で変えていない日の朝に自動で入ります。買い物リストにも含まれます。</p>
       </div>
+
+      <div className="sec">毎週買う物</div>
+      <div className="group">
+        {regs.map((r) => (
+          <button key={r.id} className="item" onClick={() => setEditRegular(r)}>
+            <span className="nm">{r.name}</span>
+            <span className="qty">
+              {[[r.qty, r.unit].filter(Boolean).join(' '), r.section].filter(Boolean).join('・')} <span className="chev">›</span>
+            </span>
+          </button>
+        ))}
+        <button className="item" onClick={() => setEditRegular('new')}>
+          <span className="nm" style={{ color: 'var(--accent)' }}>
+            ＋ 毎週買う物を追加
+          </span>
+        </button>
+      </div>
+      <p className="note" style={{ margin: '4px 2px 0' }}>
+        毎週の買い物リストに自動で入ります（おむつ・牛乳など）。家にある週は、買い物リストで「今週は買わない」にできます。
+      </p>
 
       <div className="sec">マスタ</div>
       <div className="group">
@@ -107,6 +130,22 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
             閉じる
           </button>
         </Sheet>
+      )}
+      {editRegular && (
+        <RegularForm
+          initial={editRegular === 'new' ? undefined : editRegular}
+          sections={secs}
+          onClose={() => setEditRegular(null)}
+          onSave={(r) => {
+            const exists = regs.some((x) => x.id === r.id);
+            setRegulars(exists ? regs.map((x) => (x.id === r.id ? r : x)) : [...regs, r]);
+            setEditRegular(null);
+          }}
+          onDelete={(id) => {
+            setRegulars(regs.filter((x) => x.id !== id));
+            setEditRegular(null);
+          }}
+        />
       )}
       {editSecs && <SectionsEditor initial={secs} onClose={() => setEditSecs(false)} />}
       {editName && <NameEditor onClose={() => setEditName(false)} />}
@@ -221,6 +260,58 @@ function NameEditor({ onClose }: { onClose: () => void }) {
           決定
         </button>
       </div>
+    </Sheet>
+  );
+}
+
+function RegularForm({ initial, sections: secs, onSave, onClose, onDelete }: { initial?: Regular; sections: string[]; onSave: (r: Regular) => void; onClose: () => void; onDelete: (id: string) => void }) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [qty, setQty] = useState(initial?.qty ?? '');
+  const [unit, setUnit] = useState(initial?.unit ?? '');
+  const [section, setSection] = useState(initial?.section || secs[0] || OTHER_SECTION);
+  const options = [...secs, OTHER_SECTION];
+  if (!options.includes(section)) options.push(section);
+  return (
+    <Sheet title={initial ? '毎週買う物' : '毎週買う物を追加'} onClose={onClose}>
+      <div className="field">
+        <label>品名</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="例：おむつ" />
+      </div>
+      <div className="row">
+        <div className="field">
+          <label>分量（任意）</label>
+          <input className="input" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="1" />
+        </div>
+        <div className="field">
+          <label>単位</label>
+          <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="パック" />
+        </div>
+      </div>
+      <div className="field">
+        <label>売り場</label>
+        <select className="input" value={section} onChange={(e) => setSection(e.target.value)}>
+          {options.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </div>
+      <div className="row">
+        <button className="btn block" onClick={onClose}>
+          やめる
+        </button>
+        <button
+          className="btn primary block"
+          disabled={!name.trim()}
+          onClick={() => onSave({ id: initial?.id ?? newId('reg'), name: name.trim(), qty: qty.trim(), unit: unit.trim(), section })}
+        >
+          決定
+        </button>
+      </div>
+      {initial && (
+        <button className="danger-link" onClick={() => onDelete(initial.id)}>
+          毎週買う物から外す
+        </button>
+      )}
     </Sheet>
   );
 }

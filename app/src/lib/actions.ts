@@ -1,7 +1,7 @@
 // 画面から呼ぶ編集操作。どれも store の「未保存の変更」に積むだけで、保存は別。
 
 import { newId } from './ids';
-import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, slotEntries, type BreakfastItem } from './model';
+import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
@@ -112,12 +112,22 @@ export function setSections(list: string[]) {
 // ───────── 買い物リスト ─────────
 
 export function toggleLine(week: string, line: Line) {
+  // 「今週は買わない」の物を押したら、結局買ったのでチェック済みにする
   const checked = line.checked ? 'FALSE' : 'TRUE';
   if (line.kind === 'extra' && line.extra) {
     upsert('extras', { ...line.extra, checked });
   } else {
     upsert('checks', { key: checkKey(week, line.ingredient_id, line.unit), week, ingredient_id: line.ingredient_id, unit: line.unit, checked });
   }
+}
+
+/** 毎週買う物を、この週だけ買わない／やっぱり買う */
+export function setRegularSkipped(week: string, line: Line, skipped: boolean) {
+  upsert('checks', { key: checkKey(week, line.ingredient_id, ''), week, ingredient_id: line.ingredient_id, unit: '', checked: skipped ? 'SKIP' : 'FALSE' });
+}
+
+export function setRegulars(list: Regular[]) {
+  setSetting('regulars', list.length ? JSON.stringify(list) : null);
 }
 
 export function addExtra(week: string, x: Omit<Extra, 'id' | 'week' | 'checked'>) {

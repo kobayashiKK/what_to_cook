@@ -86,6 +86,13 @@ function seed(): Data {
   const set = (key: string, value: string) => d.settings.push({ key, value, updated_at: now, updated_by: by });
   set('sections', '果物,パン,野菜,豆腐,魚,日用品,乾物・缶詰,肉,乳製品,卵,冷凍,菓子,米');
   set('breakfast_default', `${dishId.get('ごはん')}:1,${dishId.get('目玉焼き')}:1`);
+  set(
+    'regulars',
+    JSON.stringify([
+      { id: newId('reg'), name: 'おむつ', qty: '1', unit: 'パック', section: '日用品' },
+      { id: newId('reg'), name: '牛乳', qty: '2', unit: '本', section: '乳製品' },
+    ]),
+  );
 
   const w = defaultWeek();
   const meal = (offset: number, slot: 'breakfast' | 'lunch' | 'dinner', dish: string, scale = '', sort = 1) =>

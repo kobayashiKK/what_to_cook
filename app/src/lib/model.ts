@@ -118,3 +118,28 @@ export function visibleWishes(data: Data, today: string): { open: Wish[]; planne
 export function wishOfMeal(data: Data, mealId: string): Wish | undefined {
   return data.wishes.find((w) => w.meal_id === mealId);
 }
+
+// ───────── 毎週買う物 ─────────
+
+/** 毎週の買い物リストに自動で入る物。settings の 'regulars' に JSON で持つ */
+export interface Regular {
+  id: string;
+  name: string;
+  qty: string;
+  unit: string;
+  section: string;
+}
+
+export function regulars(data: Data): Regular[] {
+  const v = getSetting(data, 'regulars');
+  if (!v) return [];
+  try {
+    const arr = JSON.parse(v);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string')
+      .map((r) => ({ id: r.id, name: r.name, qty: String(r.qty ?? ''), unit: String(r.unit ?? ''), section: String(r.section ?? '') }));
+  } catch {
+    return [];
+  }
+}
