@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#d9692b"/><text x="90" y="122" font-size="96" text-anchor="middle" fill="#fff" font-family="sans-serif">献</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <rect width="180" height="180" fill="#ffe36e"/>
+  <circle cx="34" cy="34" r="8" fill="#fff3a8"/><circle cx="150" cy="40" r="6" fill="#fff3a8"/><circle cx="152" cy="150" r="9" fill="#fff3a8"/>
+  <g stroke="#5a3a2a" stroke-width="5" stroke-linejoin="round">
+    <!-- ごはん -->
+    <path d="M38 92c-6-16 8-26 20-24 2-14 22-20 32-12 10-8 30-2 32 12 12-2 26 8 20 24z" fill="#fff"/>
+    <!-- 目玉焼き -->
+    <path d="M76 70c-4-12 12-18 22-12 12-6 28 4 22 14 4 10-10 16-20 12-12 4-28-2-24-14z" fill="#fff"/>
+    <circle cx="98" cy="72" r="9" fill="#ff9d1c"/>
+    <!-- お茶碗（ピンク） -->
+    <path d="M30 92h120c0 32-26 52-60 52S30 124 30 92z" fill="#ff8fa3"/>
+    <rect x="70" y="140" width="40" height="11" rx="4" fill="#ff8fa3"/>
+  </g>
+  <circle cx="95" cy="69" r="2.5" fill="#ffe0a8"/>
+  <circle cx="74" cy="114" r="5" fill="#5a3a2a"/><circle cx="106" cy="114" r="5" fill="#5a3a2a"/>
+  <path d="M83 121q7 7 14 0" stroke="#5a3a2a" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="124" rx="7" ry="4" fill="#ff5f7e"/><ellipse cx="120" cy="124" rx="7" ry="4" fill="#ff5f7e"/>
+</svg>
