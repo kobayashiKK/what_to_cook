@@ -46,6 +46,8 @@ export interface ShoppingList {
   groups: Group[];
   total: number;
   remaining: number;
+  /** 対象期間に置かれているのに材料が 1 つも無い料理の名前（材料の登録漏れに気づけるように） */
+  noItemDishes: string[];
 }
 
 /** 数字の合計と文字の分量から表示を作る：'600 g'、'300 g＋少々'、'少々' */
@@ -77,11 +79,13 @@ export function buildShopping(data: Data, week: string): ShoppingList {
   const order = sections(data);
 
   const acc = new Map<string, { ingredient_id: string; unit: string; sum: number | null; texts: string[]; sources: Source[] }>();
+  const noItemDishes: string[] = [];
   for (const date of dates) {
     for (const slot of SLOTS) {
       for (const e of slotEntries(data, date, slot)) {
         const dish = dishes.get(e.dish_id);
         if (!dish) continue;
+        if (!itemsByDish.get(dish.id)?.length && !noItemDishes.includes(dish.name)) noItemDishes.push(dish.name);
         for (const it of itemsByDish.get(dish.id) ?? []) {
           const ing = ings.get(it.ingredient_id);
           if (ing && isTrue(ing.seasoning)) continue;
@@ -161,5 +165,6 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     groups,
     total: lines.length,
     remaining: lines.filter((l) => !l.checked).length,
+    noItemDishes,
   };
 }

@@ -60,6 +60,8 @@ const DISHES: [string, string, string, [string, string, string][]][] = [
   ['ほうれん草のおひたし', '', '', [['ほうれん草', '1', '束'], ['しょうゆ', '1', '大さじ']]],
   ['豚バラ白菜鍋', '', '', [['豚バラ肉', '300', 'g'], ['白菜', '1/4', '株'], ['長ねぎ', '1', '本'], ['ポン酢', '適量', '']]],
   ['焼きうどん', '', '', [['冷凍うどん', '2', '玉'], ['豚こま切れ肉', '150', 'g'], ['キャベツ', '1/4', '玉']]],
+  ['麻婆豆腐', '', '', [['豆腐', '1', '丁'], ['長ねぎ', '1/2', '本']]],
+  ['ロールキャベツ', '', '', []],
 ];
 
 function seed(): Data {
@@ -96,8 +98,14 @@ function seed(): Data {
   meal(1, 'dinner', '味噌汁', '', 2);
   meal(2, 'dinner', '鮭のホイル焼き');
   meal(2, 'dinner', 'ほうれん草のおひたし', '', 2);
-  meal(3, 'dinner', '豚の生姜焼き');
   meal(5, 'dinner', 'カレーライス');
+  const wish = (dish: string, memo = '', mealDate = '', mealId = '') =>
+    d.wishes.push({ id: newId('wsh'), dish_id: dishId.get(dish)!, memo, meal_id: mealId, planned_date: mealDate, updated_at: now, updated_by: by });
+  wish('麻婆豆腐', '辛さ控えめで');
+  wish('ロールキャベツ', '週末にゆっくり作りたい');
+  meal(3, 'dinner', '豚の生姜焼き');
+  const last = d.meals[d.meals.length - 1];
+  wish('豚の生姜焼き', '', last.date, last.id);
   meal(-6, 'dinner', 'カレーライス');
   meal(-4, 'dinner', '親子丼');
   return d;

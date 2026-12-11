@@ -265,7 +265,8 @@ export async function reload(): Promise<void> {
     if (res.columns) {
       for (const s of SHEET_NAMES) {
         const have = res.columns[s] ?? [];
-        for (const c of COLUMNS[s]) if (!have.includes(c)) missing.push(`${s}.${c}`);
+        if (!have.length) missing.push(`${s}（シートごと）`);
+        else for (const c of COLUMNS[s]) if (!have.includes(c)) missing.push(`${s}.${c}`);
       }
     }
     set({ server, range, loading: false, lastLoaded: res.now, missingColumns: missing });

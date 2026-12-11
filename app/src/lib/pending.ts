@@ -12,6 +12,7 @@ const SHEET_LABEL: Record<string, string> = {
   extras: '買い物（手で追加）',
   checks: '買い物のチェック',
   settings: '設定',
+  wishes: '食べたいもの',
 };
 
 function find(data: Data, sheet: keyof Data, key: string): Record<string, string> | undefined {
@@ -34,7 +35,9 @@ export function describePending(p: Pending, data: Data, server: Data): string {
       what = row.name ?? '';
       break;
     case 'dish_items':
+    case 'wishes':
       what = dishName(row.dish_id);
+      if (p.sheet === 'wishes' && row.planned_date) what += `（${mdw(row.planned_date)}に予定）`;
       break;
     case 'settings':
       if (p.key.startsWith('breakfast_custom:')) what = `${mdw(p.key.slice(17))}の朝食を手で変更`;

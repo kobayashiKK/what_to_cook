@@ -10,12 +10,14 @@ import { Settings } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { Shopping } from './screens/Shopping';
 import { Week } from './screens/Week';
+import { Wishes } from './screens/Wishes';
 
-type Tab = 'week' | 'shop' | 'dishes' | 'settings';
+type Tab = 'week' | 'wish' | 'shop' | 'dishes' | 'settings';
 type Page = { kind: 'dish'; id: string | null } | { kind: 'ingredients' } | null;
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'week', icon: '🍳', label: '献立' },
+  { id: 'wish', icon: '🙋', label: '食べたい' },
   { id: 'shop', icon: '🛒', label: '買い物' },
   { id: 'dishes', icon: '📖', label: '料理' },
   { id: 'settings', icon: '⚙︎', label: '設定' },
@@ -27,6 +29,7 @@ export function App() {
   const [week, setWeek] = useState(defaultWeek);
   const [page, setPage] = useState<Page>(null);
   const [shopAdding, setShopAdding] = useState(false);
+  const [wishAdding, setWishAdding] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
   const pendingList = Object.values(s.pending);
 
@@ -55,12 +58,17 @@ export function App() {
   if (page?.kind === 'dish') return <div className="app"><DishEdit id={page.id} onDone={() => setPage(null)} /></div>;
   if (page?.kind === 'ingredients') return <div className="app"><Ingredients onBack={() => setPage(null)} /></div>;
 
-  const title = TABS.find((t) => t.id === tab)!.label;
+  const title = tab === 'wish' ? '食べたいもの' : TABS.find((t) => t.id === tab)!.label;
 
   return (
     <div className="app">
       <header className="hdr">
         <h1>{title}</h1>
+        {tab === 'wish' && (
+          <button className="btn" onClick={() => setWishAdding(true)}>
+            ＋ 追加
+          </button>
+        )}
         {tab === 'shop' && (
           <button className="btn" onClick={() => setShopAdding(true)}>
             ＋ 手で追加
@@ -90,7 +98,7 @@ export function App() {
       )}
       {s.missingColumns.length > 0 && (
         <div className="banner warn">
-          <span>スプレッドシートに無い列があります：{s.missingColumns.join('、')}。シートの 1 行目の末尾に列名を足してください。</span>
+          <span>スプレッドシートに無いシート・列があります：{s.missingColumns.join('、')}。シートが無いときは Apps Script で setup を実行、列が無いときはシートの 1 行目の末尾に列名を足してください。</span>
         </div>
       )}
       {s.conn.url === 'demo' && (
@@ -101,6 +109,7 @@ export function App() {
 
       <main className="content">
         {tab === 'week' && <Week week={week} setWeek={setWeek} openDish={(id) => setPage({ kind: 'dish', id })} />}
+        {tab === 'wish' && <Wishes week={week} adding={wishAdding} setAdding={setWishAdding} openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'shop' && <Shopping week={week} setWeek={setWeek} adding={shopAdding} setAdding={setShopAdding} />}
         {tab === 'dishes' && <Dishes openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'settings' && <Settings openIngredients={() => setPage({ kind: 'ingredients' })} />}

@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
 import { addMeal, removeMeal, restoreBreakfast, setMealScale } from '../lib/actions';
 import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
-import { breakfastDefault, isBreakfastCustom, slotEntries } from '../lib/model';
+import { breakfastDefault, isBreakfastCustom, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
 import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
@@ -50,6 +50,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                       className={`chip${e.isDefault ? ' def' : ''}`}
                       onClick={() => setMenu({ date, slot, index: i })}
                     >
+                      {e.meal && wishOfMeal(data, e.meal.id) && <span title="食べたいものから">🙋</span>}
                       {dishName(e.dish_id)}
                       {e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
                     </button>
@@ -73,9 +74,10 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
       {adding && (
         <DishPicker
           title={`${mdw(adding.date)}${SLOT_NAME[adding.slot]}に追加`}
+          withWishes
           onClose={() => setAdding(null)}
-          onPick={(dishId, scale) => {
-            addMeal(adding.date, adding.slot, dishId, scale);
+          onPick={(dishId, scale, wishId) => {
+            addMeal(adding.date, adding.slot, dishId, scale, wishId);
             setAdding(null);
           }}
         />
@@ -92,6 +94,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           onClose={() => setMenu(null)}
         >
           {menuEntry.isDefault && <p className="note">いつもの朝食です。変えると、この日だけ手で変えた朝食になります。</p>}
+          {menuEntry.meal && wishOfMeal(data, menuEntry.meal.id) && <p className="note">🙋 食べたいものから置いた料理です。外すと食べたいものに戻ります。</p>}
           <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
           <div className="menu">
             {menuDish?.url && (

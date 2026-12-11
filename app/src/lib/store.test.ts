@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addMeal, removeMeal, restoreBreakfast, setMealScale, toggleLine } from './actions';
+import { addMeal, addWish, removeMeal, removeWish, restoreBreakfast, setMealScale, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { slotEntries } from './model';
+import { dishInUse, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 
@@ -104,5 +104,88 @@ describe('保存と競合（デモの疑似サーバーで）', () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(Object.keys(store.getState().pending)).toHaveLength(0);
     expect(buildShopping(store.getState().data, W).remaining).toBe(list.remaining - 1);
+  });
+});
+
+describe('食べたいもの', () => {
+  const T = '2026-12-14';
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 14, 10, 0));
+  });
+
+  it('追加するとまだ予定なしに出る', () => {
+    addWish('d_oyako', '辛め');
+    const { open, planned } = visibleWishes(store.getState().data, T);
+    expect(open.map((w) => [w.dish_id, w.memo])).toEqual([['d_oyako', '辛め']]);
+    expect(planned).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it('献立に入れると予定ありになり、献立の行と結びつく', () => {
+    const wid = addWish('d_oyako');
+    const mid = addMeal('2026-12-16', 'dinner', 'd_oyako', 2, wid);
+    const s = store.getState();
+    const w = s.data.wishes.find((x) => x.id === wid)!;
+    expect(w.meal_id).toBe(mid);
+    expect(w.planned_date).toBe('2026-12-16');
+    expect(wishStatus(w, T)).toBe('planned');
+    expect(visibleWishes(s.data, T).open).toHaveLength(0);
+    expect(slotEntries(s.data, '2026-12-16', 'dinner')[0].scale).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it('予定の日が過ぎたら表示しない（当日はまだ出る）', () => {
+    const wid = addWish('d_oyako');
+    addMeal('2026-12-14', 'dinner', 'd_oyako', 1, wid);
+    const w = store.getState().data.wishes.find((x) => x.id === wid)!;
+    expect(wishStatus(w, '2026-12-14')).toBe('planned');
+    expect(wishStatus(w, '2026-12-15')).toBe('done');
+    expect(visibleWishes(store.getState().data, '2026-12-15')).toEqual({ open: [], planned: [] });
+    vi.useRealTimers();
+  });
+
+  it('献立から外すと、まだ予定なしに戻る', () => {
+    const wid = addWish('d_oyako');
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    removeMeal('2026-12-16', 'dinner', 0);
+    const s = store.getState();
+    expect(s.data.meals).toHaveLength(0);
+    expect(visibleWishes(s.data, T).open.map((w) => w.id)).toEqual([wid]);
+    vi.useRealTimers();
+  });
+
+  it('予定を取り消すと、献立から外れて予定なしに戻る', () => {
+    const wid = addWish('d_oyako');
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    unplanWish(store.getState().data.wishes.find((x) => x.id === wid)!);
+    const s = store.getState();
+    expect(s.data.meals).toHaveLength(0);
+    expect(wishStatus(s.data.wishes[0], T)).toBe('open');
+    vi.useRealTimers();
+  });
+
+  it('朝食に入れたあと「いつもの朝食に戻す」と、予定なしに戻る', () => {
+    const wid = addWish('d_oyako');
+    addMeal('2026-12-16', 'breakfast', 'd_oyako', 1, wid);
+    restoreBreakfast('2026-12-16');
+    expect(wishStatus(store.getState().data.wishes[0], T)).toBe('open');
+    vi.useRealTimers();
+  });
+
+  it('食べたいものを消しても、献立はそのまま', () => {
+    const wid = addWish('d_oyako');
+    addMeal('2026-12-16', 'dinner', 'd_oyako', 1, wid);
+    removeWish(wid);
+    const s = store.getState();
+    expect(s.data.wishes).toHaveLength(0);
+    expect(s.data.meals).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it('食べたいものに入っている料理は「使われている」扱い（削除ではなく使わないにする）', () => {
+    addWish('d_pork2');
+    expect(dishInUse(store.getState().data, 'd_pork2')).toBe(true);
+    vi.useRealTimers();
   });
 });

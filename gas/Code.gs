@@ -20,6 +20,8 @@ var SHEETS = {
   extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'] },
   checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'] },
   settings: { key: 'key', cols: ['key', 'value', 'updated_at', 'updated_by'] },
+  // 食べたいもの。献立に割り振ると meal_id と planned_date が入る
+  wishes: { key: 'id', cols: ['id', 'dish_id', 'memo', 'meal_id', 'planned_date', 'updated_at', 'updated_by'] },
 };
 
 // 列ごとのドロップダウン（シートを手で直すとき用）
@@ -178,10 +180,15 @@ function doGet() {
   return ContentService.createTextOutput('what_to_cook API は動いています（POST で呼び出してください）');
 }
 
+/** シートが無ければ空（新しいシートを足した直後、setup を実行する前でも読めるように） */
+function readRowsOrEmpty_(name) {
+  return SpreadsheetApp.getActive().getSheetByName(name) ? readTable_(name).rows : [];
+}
+
 function getAll_(from, to) {
   var data = {};
   Object.keys(SHEETS).forEach(function (name) {
-    var rows = readTable_(name).rows;
+    var rows = readRowsOrEmpty_(name);
     var dc = SHEETS[name].dateCol;
     data[name] = dc ? rows.filter(function (r) { return inRange_(r[dc], from, to); }) : rows;
   });
@@ -193,7 +200,7 @@ function getRange_(sheets, from, to) {
   (sheets || []).forEach(function (name) {
     if (!SHEETS[name]) return;
     var dc = SHEETS[name].dateCol;
-    var rows = readTable_(name).rows;
+    var rows = readRowsOrEmpty_(name);
     data[name] = dc ? rows.filter(function (r) { return inRange_(r[dc], from, to); }) : rows;
   });
   return { ok: true, data: data, now: nowStamp_() };

@@ -66,6 +66,15 @@ export interface Setting extends Meta {
   value: string;
 }
 
+/** 食べたいもの。献立に割り振ると meal_id と planned_date が入る */
+export interface Wish extends Meta {
+  id: string;
+  dish_id: string;
+  memo: string;
+  meal_id: string;
+  planned_date: string;
+}
+
 export interface Data {
   ingredients: Ingredient[];
   dishes: Dish[];
@@ -74,12 +83,13 @@ export interface Data {
   extras: Extra[];
   checks: Check[];
   settings: Setting[];
+  wishes: Wish[];
 }
 
 export type SheetName = keyof Data;
 export type RowOf<S extends SheetName> = Data[S][number];
 
-export const SHEET_NAMES: SheetName[] = ['ingredients', 'dishes', 'dish_items', 'meals', 'extras', 'checks', 'settings'];
+export const SHEET_NAMES: SheetName[] = ['ingredients', 'dishes', 'dish_items', 'meals', 'extras', 'checks', 'settings', 'wishes'];
 
 /** 主キーの列 */
 export const KEY: Record<SheetName, string> = {
@@ -90,6 +100,7 @@ export const KEY: Record<SheetName, string> = {
   extras: 'id',
   checks: 'key',
   settings: 'key',
+  wishes: 'id',
 };
 
 /** 期間で絞る列。これがあるシートは読込範囲の分だけ端末に持つ */
@@ -108,6 +119,7 @@ export const COLUMNS: Record<SheetName, string[]> = {
   extras: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'],
   checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'],
   settings: ['key', 'value', 'updated_at', 'updated_by'],
+  wishes: ['id', 'dish_id', 'memo', 'meal_id', 'planned_date', 'updated_at', 'updated_by'],
 };
 
 export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
@@ -118,7 +130,7 @@ export const OTHER_SECTION = 'その他';
 export const DEFAULT_SECTIONS = ['果物', 'パン', '野菜', '豆腐', '魚', '日用品', '乾物・缶詰', '肉', '乳製品', '卵', '冷凍', '菓子', '米'];
 
 export function emptyData(): Data {
-  return { ingredients: [], dishes: [], dish_items: [], meals: [], extras: [], checks: [], settings: [] };
+  return { ingredients: [], dishes: [], dish_items: [], meals: [], extras: [], checks: [], settings: [], wishes: [] };
 }
 
 export const isTrue = (v: string | undefined) => v === 'TRUE';

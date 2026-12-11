@@ -4,7 +4,7 @@ import { newId } from './ids';
 import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, slotEntries, type BreakfastItem } from './model';
 import { checkKey, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
-import type { Dish, DishItem, Extra, Ingredient, Meal, Slot } from './types';
+import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
 
 const data = () => getState().data;
 
@@ -28,19 +28,53 @@ function mealAt(date: string, slot: Slot, index: number): Meal | undefined {
   return slotEntries(data(), date, slot)[index]?.meal;
 }
 
-export function addMeal(date: string, slot: Slot, dishId: string, scale: number) {
+/** 枠に料理を置く。wishId を渡すと、その食べたいものを「予定あり」にする */
+export function addMeal(date: string, slot: Slot, dishId: string, scale: number, wishId?: string): string {
+  const id = newId('mel');
   batch(() => {
     if (slot === 'breakfast') materializeBreakfast(date);
     const cur = slotEntries(data(), date, slot);
     const maxSort = cur.reduce((m, e) => Math.max(m, Number(e.meal?.sort || 0)), 0);
-    upsert('meals', { id: newId('mel'), date, slot, dish_id: dishId, scale: scale === 1 ? '' : String(scale), sort: String(maxSort + 1) });
+    upsert('meals', { id, date, slot, dish_id: dishId, scale: scale === 1 ? '' : String(scale), sort: String(maxSort + 1) });
+    const w = wishId ? data().wishes.find((x) => x.id === wishId) : undefined;
+    if (w) upsert('wishes', { ...w, meal_id: id, planned_date: date });
   });
+  return id;
 }
 
+/** 枠から外す。食べたいものから置いた料理なら、食べたいものを未割り当てに戻す */
 export function removeMeal(date: string, slot: Slot, index: number) {
   batch(() => {
     const m = mealAt(date, slot, index);
+    if (!m) return;
+    remove('meals', m.id);
+    for (const w of data().wishes.filter((x) => x.meal_id === m.id)) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+  });
+}
+
+// ───────── 食べたいもの ─────────
+
+export function addWish(dishId: string, memo = ''): string {
+  const id = newId('wsh');
+  upsert('wishes', { id, dish_id: dishId, memo: memo.trim(), meal_id: '', planned_date: '' });
+  return id;
+}
+
+export function updateWish(w: Wish) {
+  upsert('wishes', w);
+}
+
+/** 食べたいものを消す（献立に置いた料理はそのまま） */
+export function removeWish(id: string) {
+  remove('wishes', id);
+}
+
+/** 予定を取り消す：献立から外し、食べたいものを未割り当てに戻す */
+export function unplanWish(w: Wish) {
+  batch(() => {
+    const m = data().meals.find((x) => x.id === w.meal_id);
     if (m) remove('meals', m.id);
+    upsert('wishes', { ...w, meal_id: '', planned_date: '' });
   });
 }
 
@@ -54,7 +88,11 @@ export function setMealScale(date: string, slot: Slot, index: number, scale: num
 /** いつもの朝食に戻す */
 export function restoreBreakfast(date: string) {
   batch(() => {
-    for (const e of slotEntries(data(), date, 'breakfast')) if (e.meal) remove('meals', e.meal.id);
+    for (const e of slotEntries(data(), date, 'breakfast')) {
+      if (!e.meal) continue;
+      remove('meals', e.meal.id);
+      for (const w of data().wishes.filter((x) => x.meal_id === e.meal!.id)) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+    }
     setSetting(customKey(date), null);
   });
 }

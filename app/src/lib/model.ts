@@ -2,7 +2,7 @@
 
 import { addDays } from './dates';
 import { parseScale } from './qty';
-import { DEFAULT_SECTIONS, isTrue, type Data, type Meal, type Slot } from './types';
+import { DEFAULT_SECTIONS, isTrue, type Data, type Meal, type Slot, type Wish } from './types';
 
 export function getSetting(data: Data, key: string): string | undefined {
   return data.settings.find((s) => s.key === key)?.value;
@@ -85,7 +85,7 @@ export function lastUsed(data: Data, today: string): Map<string, string> {
 
 /** 献立や材料で使われているか（使われていれば削除せず archived にする） */
 export function dishInUse(data: Data, dishId: string): boolean {
-  return data.meals.some((m) => m.dish_id === dishId) || breakfastDefault(data).some((b) => b.dish_id === dishId);
+  return data.meals.some((m) => m.dish_id === dishId) || breakfastDefault(data).some((b) => b.dish_id === dishId) || data.wishes.some((w) => w.dish_id === dishId);
 }
 
 export function ingredientInUse(data: Data, ingId: string): boolean {
@@ -95,4 +95,26 @@ export function ingredientInUse(data: Data, ingId: string): boolean {
 /** 読込範囲：今週の 2 週前〜4 週後 */
 export function rangeAround(week: string): { from: string; to: string } {
   return { from: addDays(week, -14), to: addDays(week, 7 * 5 - 1) };
+}
+
+// ───────── 食べたいもの ─────────
+
+/** open：まだ献立に入っていない／planned：今日以降に予定あり／done：予定の日が過ぎた（表示しない） */
+export type WishStatus = 'open' | 'planned' | 'done';
+
+export function wishStatus(w: Wish, today: string): WishStatus {
+  if (!w.planned_date) return 'open';
+  return w.planned_date < today ? 'done' : 'planned';
+}
+
+/** 表示する食べたいもの：未割り当て（古い順）→ 予定あり（日付順）。過ぎたものは出さない */
+export function visibleWishes(data: Data, today: string): { open: Wish[]; planned: Wish[] } {
+  const open = data.wishes.filter((w) => wishStatus(w, today) === 'open').sort((a, b) => (a.updated_at ?? '').localeCompare(b.updated_at ?? ''));
+  const planned = data.wishes.filter((w) => wishStatus(w, today) === 'planned').sort((a, b) => a.planned_date.localeCompare(b.planned_date));
+  return { open, planned };
+}
+
+/** 献立の行に結びついた食べたいもの */
+export function wishOfMeal(data: Data, mealId: string): Wish | undefined {
+  return data.wishes.find((w) => w.meal_id === mealId);
 }

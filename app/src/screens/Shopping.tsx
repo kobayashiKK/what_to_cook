@@ -55,6 +55,12 @@ export function Shopping({ week, setWeek, adding, setAdding }: { week: string; s
         </p>
       </div>
 
+      {list.noItemDishes.length > 0 && (
+        <div className="banner warn" style={{ borderRadius: 10, marginBottom: 6 }}>
+          <span>材料が登録されていない料理：{list.noItemDishes.join('、')}。「料理」タブで材料を足すとリストに出ます。</span>
+        </div>
+      )}
+
       {list.groups.map((g) => (
         <div key={g.section}>
           <div className="sec">{g.section}</div>

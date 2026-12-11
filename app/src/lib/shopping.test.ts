@@ -118,6 +118,16 @@ describe('buildShopping（§5.4）', () => {
     expect(list.groups[0].lines[0].sources.map((s) => s.dishName)).toEqual(['B', 'A']);
   });
 
+  it('材料が無い料理は名前を返す（重複なし）', () => {
+    const d = fixture();
+    d.dishes.push({ id: 'd_none', name: 'ロールキャベツ', url: '', memo: '', archived: 'FALSE' });
+    d.meals.push(meal('2026-12-13', 'dinner', 'd_none'));
+    d.meals.push(meal('2026-12-14', 'dinner', 'd_none'));
+    d.meals.push(meal('2026-12-20', 'dinner', 'd_none')); // 期間外
+    expect(buildShopping(d, W).noItemDishes).toEqual(['ロールキャベツ']);
+    expect(buildShopping(fixture(), W).noItemDishes).toEqual([]);
+  });
+
   it('売り場の順番は設定に従う', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'sections');
