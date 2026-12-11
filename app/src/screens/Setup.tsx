@@ -21,7 +21,8 @@ export function Setup() {
 
   return (
     <div className="setup">
-      <h1>献立と買い物</h1>
+      <h1>なにたべ？</h1>
+      <p style={{ marginTop: 0 }}>食べたいもの・献立・買い物リスト</p>
       <p>Google スプレッドシートにつないで使います。つなぎ方は docs/setup-gas.md を見てください。</p>
       <div className="field">
         <label>ウェブアプリの URL</label>

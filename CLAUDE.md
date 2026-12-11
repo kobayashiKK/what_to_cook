@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## このリポジトリ
-献立と買い物リストのアプリ。スプレッドシート × Apps Script × ブラウザアプリ（GitHub Pages）の構成。
+アプリ名「なにたべ？」。食べたいもの・献立・買い物リストのアプリ。スプレッドシート × Apps Script × ブラウザアプリ（GitHub Pages）の構成。
 仕様の正は `docs/basic-design.md`。仕様を変えたら設計書と `docs/test-spec.md` も直す。
 
 ## 構成
