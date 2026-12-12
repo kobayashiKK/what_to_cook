@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
@@ -7,8 +7,8 @@ import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfas
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { Recipe } from '../components/Recipe';
-import { addDays, dayOfWeek, mdw, today, weekDates, weekStart } from '../lib/dates';
-import { swipeStep } from '../lib/swipe';
+import { dayOfWeek, mdw, today, weekDates, weekStart } from '../lib/dates';
+import { useWeekSwipe } from '../lib/useWeekSwipe';
 import { breakfastDefault, dinnerDefault, sameDish, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
@@ -27,13 +27,9 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   const shiftPlan = shiftFrom ? planDinnerShift(data, shiftFrom) : null;
   const [leftoverFrom, setLeftoverFrom] = useState<(Target & { dishId: string }) | null>(null);
   const t = today();
-  // 左右スワイプで週を移る。どちらから来たかでスライドの向きを変える
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const [slide, setSlide] = useState<'' | 'next' | 'prev'>('');
-  const go = (step: -1 | 1, to = addDays(week, step * 7)) => {
-    setSlide(step > 0 ? 'next' : 'prev');
-    setWeek(to);
-  };
+  // 左右スワイプで週を移る
+  const swipe = useWeekSwipe(week, setWeek);
+  const go = swipe.go;
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
   const hasDefault = breakfastDefault(data).length > 0;
   const dinnerDef = dinnerDefault(data);
@@ -44,22 +40,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   return (
     <>
       <WeekBar week={week} home={weekStart(t)} onChange={(w) => go(w > week ? 1 : -1, w)} />
-      <div
-        key={week}
-        className={`weekdays${slide ? ` slide-${slide}` : ''}`}
-        onTouchStart={(e) => {
-          const p = e.touches[0];
-          touch.current = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null;
-        }}
-        onTouchEnd={(e) => {
-          const s = touch.current;
-          touch.current = null;
-          if (!s) return;
-          const p = e.changedTouches[0];
-          const step = swipeStep(p.clientX - s.x, p.clientY - s.y);
-          if (step) go(step);
-        }}
-      >
+      <div {...swipe.props} key={week}>
       {weekDates(week).map((date) => {
         const dow = dayOfWeek(date);
         const custom = isBreakfastCustom(data, date);

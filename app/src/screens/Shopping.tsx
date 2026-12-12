@@ -3,7 +3,8 @@ import { IngredientPicker } from '../components/IngredientPicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
 import { addExtra, moveToNextWeek, removeExtra, setHave, stopCarry, undoMoveToNextWeek, setNextSat, toggleLine, updateExtra } from '../lib/actions';
-import { addDays, md, mdw, weekdayLabel } from '../lib/dates';
+import { addDays, md, mdw, today, weekStart, weekdayLabel } from '../lib/dates';
+import { useWeekSwipe } from '../lib/useWeekSwipe';
 import { includesNextSat, optionalSections, sections } from '../lib/model';
 import { buildShopping, CARRY_WEEKS, type Group, type Line } from '../lib/shopping';
 import { parseQty } from '../lib/qty';
@@ -27,6 +28,8 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
     void ensureRange(addDays(week, -7 * CARRY_WEEKS), addDays(week, 6));
   }, [week]);
   const optional = optionalSections(data);
+  // 左右スワイプで週を移る（献立と同じ）
+  const swipe = useWeekSwipe(week, setWeek);
 
   // 買い物中は、もう 1 人のチェックを 30 秒ごとに反映する
   useEffect(() => {
@@ -41,7 +44,8 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
 
   return (
     <>
-      <WeekBar week={week} onChange={setWeek} suffix=" の週" />
+      <WeekBar week={week} home={weekStart(today())} onChange={(w) => swipe.go(w > week ? 1 : -1, w)} suffix=" の週" />
+      <div {...swipe.props} key={week}>
       <div className="card">
         <div className="toggle">
           <span>
@@ -131,6 +135,7 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
         .map((g) => (
           <GroupView key={g.section} g={g} week={week} onOpen={setOpen} />
         ))}
+      </div>
 
       {openLine && (
         <LineSheet

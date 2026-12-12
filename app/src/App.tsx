@@ -25,7 +25,7 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 
 export function App() {
   const s = useStore();
-  const [tab, setTab] = useState<Tab>('week');
+  const [tab, setTab] = useState<Tab>('shop');
   const [week, setWeek] = useState(defaultWeek);
   const [page, setPage] = useState<Page>(null);
   const [shopAdding, setShopAdding] = useState(false);
