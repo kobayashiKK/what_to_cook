@@ -99,13 +99,13 @@ export function DishPicker({
 
   return (
     <Sheet title={title} onClose={onClose}>
-      {onEatout && (
-        <button className="btn block eatoutbtn" onClick={() => setEatout(true)}>
-          🍴 外食にする（材料なし）
-        </button>
-      )}
       <input className="search" placeholder="🔍 料理名で探す・新しく作る" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="picklist">
+        {onEatout && !kw && (
+          <button className="pick eatoutpick" onClick={() => setEatout(true)}>
+            <span>🍴 外食にする（材料なし）</span>
+          </button>
+        )}
         {kw && !exact && (
           <button className="pick" onClick={createNew}>
             <span>＋「{kw}」を新しい料理として作る</span>
