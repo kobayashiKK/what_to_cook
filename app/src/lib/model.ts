@@ -1,7 +1,7 @@
 // 画面をまたぐ計算：設定の読み出し、いつもの朝食、枠の中身。
 
 import { addDays, weekStart } from './dates';
-import { parseScale } from './qty';
+import { formatQty, parseQty, parseScale } from './qty';
 import { DEFAULT_SECTIONS, isTrue, type Data, type Meal, type Slot, type Wish } from './types';
 
 export function getSetting(data: Data, key: string): string | undefined {
@@ -234,4 +234,27 @@ export function planDinnerShift(data: Data, date: string): DinnerShiftPlan | nul
     carry = next;
     from = to;
   }
+}
+
+// ───────── レシピの表示 ─────────
+
+export interface RecipeLine {
+  name: string;
+  /** 倍率を掛けた分量（'1.5 個'、'少々'）。無ければ '' */
+  qty: string;
+  seasoning: boolean;
+}
+
+/** 料理の材料を、倍率を掛けた分量で並べる（献立のチップから見るレシピ） */
+export function recipeLines(data: Data, dishId: string, scale: number): RecipeLine[] {
+  return data.dish_items
+    .filter((i) => i.dish_id === dishId)
+    .sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0))
+    .map((i) => {
+      const ing = data.ingredients.find((x) => x.id === i.ingredient_id);
+      const n = parseQty(i.qty);
+      const unit = (i.unit ?? '').trim();
+      const qty = n != null ? [formatQty(n * scale), unit].filter(Boolean).join(' ') : [(i.qty ?? '').trim(), unit].filter(Boolean).join(' ');
+      return { name: ing?.name ?? '（不明な食材）', qty, seasoning: isTrue(ing?.seasoning) };
+    });
 }

@@ -6,6 +6,7 @@ import { WeekBar } from '../components/WeekBar';
 import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfast, restoreDinner, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
+import { Recipe } from '../components/Recipe';
 import { addDays, dayOfWeek, mdw, today, weekDates } from '../lib/dates';
 import { swipeStep } from '../lib/swipe';
 import { breakfastDefault, dinnerDefault, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
@@ -267,6 +268,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           ) : (
             <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
           )}
+          {menuDish && <Recipe data={data} dish={menuDish} scale={menuEntry.leftover ? 1 : menuEntry.scale} />}
           <div className="menu">
             {menu.slot === 'dinner' && !menuEntry.isDefault && (
               <button
@@ -292,9 +294,6 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
               <button onClick={() => setMealLeftover(menu.date, menu.slot, menu.index, false)}>作る料理に戻す（買い物に入れる）</button>
             ) : (
               <button onClick={() => setMealLeftover(menu.date, menu.slot, menu.index, true)}>残り物にする（買い物に入れない）</button>
-            )}
-            {menuDish?.url && (
-              <button onClick={() => window.open(menuDish.url, '_blank', 'noopener')}>レシピを開く ↗</button>
             )}
             {menuDish && (
               <button

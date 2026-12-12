@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
+import { recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 
@@ -472,6 +472,14 @@ describe('冷凍食品の仮置き', () => {
     addFrozen('2026-12-18', 'dinner', '');
     shiftDinners('2026-12-18');
     expect(store.getState().data.wishes.map((w) => w.dish_id)).toEqual(['d_pork']);
+  });
+});
+
+describe('献立から見るレシピ', () => {
+  it('材料を並び順に、倍率を掛けた分量で出す。文字の分量はそのまま、調味料も出して印を付ける', () => {
+    const lines = recipeLines(store.getState().data, 'd_oyako', 2);
+    expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
+    expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
   });
 });
 
