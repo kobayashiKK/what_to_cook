@@ -7,7 +7,7 @@ import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfas
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { Recipe } from '../components/Recipe';
-import { addDays, dayOfWeek, mdw, today, weekDates } from '../lib/dates';
+import { addDays, dayOfWeek, mdw, today, weekDates, weekStart } from '../lib/dates';
 import { swipeStep } from '../lib/swipe';
 import { breakfastDefault, dinnerDefault, sameDish, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
@@ -30,9 +30,9 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   // 左右スワイプで週を移る。どちらから来たかでスライドの向きを変える
   const touch = useRef<{ x: number; y: number } | null>(null);
   const [slide, setSlide] = useState<'' | 'next' | 'prev'>('');
-  const go = (step: -1 | 1) => {
+  const go = (step: -1 | 1, to = addDays(week, step * 7)) => {
     setSlide(step > 0 ? 'next' : 'prev');
-    setWeek(addDays(week, step * 7));
+    setWeek(to);
   };
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
   const hasDefault = breakfastDefault(data).length > 0;
@@ -43,7 +43,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
 
   return (
     <>
-      <WeekBar week={week} onChange={(w) => go(w > week ? 1 : -1)} />
+      <WeekBar week={week} home={weekStart(t)} onChange={(w) => go(w > week ? 1 : -1, w)} />
       <div
         key={week}
         className={`weekdays${slide ? ` slide-${slide}` : ''}`}
@@ -268,7 +268,6 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           ) : (
             <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
           )}
-          {menuDish && <Recipe data={data} dish={menuDish} scale={menuEntry.leftover ? 1 : menuEntry.scale} />}
           <div className="menu">
             {menu.slot === 'dinner' && !menuEntry.isDefault && (
               <button
@@ -315,6 +314,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
               この枠から外す
             </button>
           </div>
+          {menuDish && <Recipe data={data} dish={menuDish} scale={menuEntry.leftover ? 1 : menuEntry.scale} />}
           <button className="btn block" style={{ marginTop: 12 }} onClick={() => setMenu(null)}>
             閉じる
           </button>
