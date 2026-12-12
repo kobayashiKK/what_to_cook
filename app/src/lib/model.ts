@@ -60,6 +60,15 @@ export function dinnerDefault(data: Data): BreakfastItem[] {
   return rice ? [{ dish_id: rice.id, scale: 1 }] : [];
 }
 
+/** 同じ料理か（id が同じ、または名前が同じ。「ごはん」を 2 つ登録していても同じと見る） */
+export function sameDish(data: Data, a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const na = data.dishes.find((d) => d.id === a)?.name.trim();
+  const nb = data.dishes.find((d) => d.id === b)?.name.trim();
+  return !!na && na === nb;
+}
+
 export function slotDefault(data: Data, slot: Slot): BreakfastItem[] {
   return slot === 'breakfast' ? breakfastDefault(data) : slot === 'dinner' ? dinnerDefault(data) : [];
 }
@@ -119,7 +128,7 @@ export function slotEntries(data: Data, date: string, slot: Slot): SlotEntry[] {
     );
   if (slot === 'dinner' && !isDinnerCustom(data, date) && !rows.some((e) => e.eatout)) {
     // 同じ料理（ごはんなど）をもう手で置いてあれば、いつもの夕食の分は出さない（二重にしない）
-    const defs = dinnerDefault(data).filter((b) => !rows.some((e) => !e.leftover && e.dish_id === b.dish_id));
+    const defs = dinnerDefault(data).filter((b) => !rows.some((e) => !e.leftover && sameDish(data, e.dish_id, b.dish_id)));
     return [...defs.map(defaultEntry), ...rows];
   }
   return rows;
@@ -211,8 +220,8 @@ const dinnersOn = (data: Data, date: string) =>
   data.meals.filter((m) => m.date === date && m.slot === 'dinner').sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
 /** 動かす夕食（外食は日にちが決まっているので動かさない。いつもの夕食（ごはん）は毎日あるので動かさない） */
 const movableDinners = (data: Data, date: string) => {
-  const def = new Set(dinnerDefault(data).map((b) => b.dish_id));
-  return dinnersOn(data, date).filter((m) => !isTrue(m.eatout) && !(def.has(m.dish_id) && !isTrue(m.leftover)));
+  const def = dinnerDefault(data);
+  return dinnersOn(data, date).filter((m) => !isTrue(m.eatout) && !(!isTrue(m.leftover) && def.some((b) => sameDish(data, m.dish_id, b.dish_id))));
 };
 const isEatoutDay = (data: Data, date: string) => dinnersOn(data, date).some((m) => isTrue(m.eatout));
 

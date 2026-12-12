@@ -9,7 +9,7 @@ import { SlotPicker } from '../components/SlotPicker';
 import { Recipe } from '../components/Recipe';
 import { addDays, dayOfWeek, mdw, today, weekDates } from '../lib/dates';
 import { swipeStep } from '../lib/swipe';
-import { breakfastDefault, dinnerDefault, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
+import { breakfastDefault, dinnerDefault, sameDish, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
 import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
@@ -77,7 +77,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                 slot === 'dinner' &&
                 isDinnerCustom(data, date) &&
                 !entries.some((e) => e.eatout) &&
-                dinnerDef.some((b) => !entries.some((e) => !e.leftover && e.dish_id === b.dish_id));
+                dinnerDef.some((b) => !entries.some((e) => !e.leftover && sameDish(data, e.dish_id, b.dish_id)));
               return (
                 <div className="slot" key={slot}>
                   <span className={`sl ${slot}`}>{SLOT_LABEL[slot]}</span>

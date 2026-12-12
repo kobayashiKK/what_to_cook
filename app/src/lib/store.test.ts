@@ -387,6 +387,10 @@ describe('いつもの夕食（ごはん）', () => {
     addMeal(D, 'dinner', 'd_oyako', 1);
     addMeal(D, 'dinner', 'd_rice', 1);
     expect(dinner(D)).toEqual(['d_oyako', 'd_rice']);
+    // 名前が同じ別の料理（ごはんを 2 つ登録していた）でも重ねない
+    store.upsert('dishes', { id: 'd_rice2', name: 'ごはん', url: '', memo: '', archived: 'FALSE' });
+    addMeal('2026-12-16', 'dinner', 'd_rice2', 1);
+    expect(dinner('2026-12-16')).toEqual(['d_rice2']);
     // 残り物のごはんは別（いつもの夕食は入る）
     addMeal('2026-12-15', 'dinner', 'd_rice', 1, { leftover: true });
     expect(dinner('2026-12-15')).toEqual(['d_rice*', 'd_rice']);

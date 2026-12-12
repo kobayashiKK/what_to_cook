@@ -1,7 +1,7 @@
 // 画面から呼ぶ編集操作。どれも store の「未保存の変更」に積むだけで、保存は別。
 
 import { newId } from './ids';
-import { customKey, dinnerDefault, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
+import { customKey, dinnerDefault, sameDish, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
@@ -187,9 +187,9 @@ export function restoreBreakfast(date: string) {
 /** いつもの夕食（ごはん）を戻す：その日に書き出したいつもの夕食の行を消し、手で変えた印を外す */
 export function restoreDinner(date: string) {
   batch(() => {
-    const def = new Set(dinnerDefault(data()).map((b) => b.dish_id));
+    const def = dinnerDefault(data());
     for (const e of slotEntries(data(), date, 'dinner')) {
-      if (!e.meal || e.leftover || !def.has(e.dish_id)) continue;
+      if (!e.meal || e.leftover || !def.some((b) => sameDish(data(), e.dish_id, b.dish_id))) continue;
       remove('meals', e.meal.id);
       for (const w of data().wishes.filter((x) => x.meal_id === e.meal!.id)) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
     }
