@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addEatout, addMeal, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setRegulars, setRegularSkipped, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { addEatout, addMeal, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -94,17 +94,24 @@ describe('保存と競合（デモの疑似サーバーで）', () => {
     expect(store.getState().server.dishes.find((d) => d.id === dish.id)?.name).toBe('Aの名前');
   });
 
-  it('チェックは自動で保存され、競合を判定しない', async () => {
+  it('チェックは自動では保存しない。保存を押すと送られ、競合は判定しない', async () => {
     vi.useFakeTimers();
     const W = '2026-12-12';
     const list = buildShopping(store.getState().data, W);
-    toggleLine(W, list.groups[0].lines[0]);
+    const first = list.groups[0].lines[0];
+    toggleLine(W, first);
+    setHave(W, first, 'ALL');
     expect(Object.keys(store.getState().pending)).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(3500);
+    await vi.advanceTimersByTimeAsync(10000);
     vi.useRealTimers();
-    await new Promise((r) => setTimeout(r, 300));
-    expect(Object.keys(store.getState().pending)).toHaveLength(0);
-    expect(buildShopping(store.getState().data, W).remaining).toBe(list.remaining - 1);
+    expect(Object.keys(store.getState().pending)).toHaveLength(1);
+    // もう 1 人が先に同じチェックを保存していても、競合にしない
+    const key = Object.values(store.getState().pending)[0].key;
+    await demoHandle({ action: 'save', user: 'B', changes: [{ sheet: 'checks', op: 'upsert', key, row: { key, week: W, ingredient_id: first.ingredient_id, unit: first.unit, checked: 'FALSE' } }] });
+    expect(await store.save()).toBe(true);
+    expect(store.getState().conflicts).toBeNull();
+    const c = store.getState().server.checks.find((x) => x.key === key)!;
+    expect([c.checked, c.have]).toEqual(['TRUE', 'ALL']);
   });
 });
 
@@ -193,17 +200,28 @@ describe('食べたいもの', () => {
 
 describe('毎週買う物', () => {
   const W = '2026-12-12';
-  it('チェック → 外す、今週は買わない → チェックで買うに戻る', () => {
+  it('チェック → 外す、全部家にある → 家にあるに移り、取り消すと買う側に戻る（チェックは残る）', () => {
     setRegulars([{ id: 'r1', name: 'おむつ', qty: '1', unit: 'パック', section: '日用品' }]);
-    const line = () => buildShopping(store.getState().data, W).groups.flatMap((g) => g.lines).find((l) => l.kind === 'regular')!;
-    toggleLine(W, line());
-    expect(line().checked).toBe(true);
-    toggleLine(W, line());
-    expect(line().checked).toBe(false);
-    setRegularSkipped(W, line(), true);
-    expect(line().skipped).toBe(true);
-    toggleLine(W, line());
-    expect([line().checked, line().skipped]).toEqual([true, false]);
+    const list = () => buildShopping(store.getState().data, W);
+    const line = () => list().groups.flatMap((g) => g.lines).find((l) => l.kind === 'regular');
+    toggleLine(W, line()!);
+    expect(line()!.checked).toBe(true);
+    toggleLine(W, line()!);
+    expect(line()!.checked).toBe(false);
+    setHave(W, line()!, 'ALL');
+    expect(line()).toBeUndefined();
+    expect(list().haveLines.map((l) => l.name)).toEqual(['おむつ']);
+    setHave(W, list().haveLines[0], '');
+    expect(line()!.have).toBe('');
+  });
+
+  it('古い「今週は買わない」（SKIP）から家にある分を入れ直すと SKIP は消える', () => {
+    setRegulars([{ id: 'r1', name: '牛乳', qty: '2', unit: '本', section: '乳製品' }]);
+    store.upsert('checks', { key: `${W}|r1|`, week: W, ingredient_id: 'r1', unit: '', checked: 'SKIP' });
+    const l = buildShopping(store.getState().data, W).haveLines[0];
+    setHave(W, l, '1');
+    const c = store.getState().data.checks.find((x) => x.key === `${W}|r1|`)!;
+    expect([c.checked, c.have]).toEqual(['FALSE', '1']);
   });
 });
 

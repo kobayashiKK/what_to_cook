@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addExtra, removeExtra, setNextSat, setRegularSkipped, toggleLine, updateExtra } from '../lib/actions';
+import { addExtra, removeExtra, setHave, setNextSat, toggleLine, updateExtra } from '../lib/actions';
 import { addDays, md, mdw, weekdayLabel } from '../lib/dates';
 import { includesNextSat, sections } from '../lib/model';
-import { buildShopping, type Line } from '../lib/shopping';
+import { buildShopping, type Group, type Line } from '../lib/shopping';
+import { parseQty } from '../lib/qty';
 import { refreshSheets, useStore } from '../lib/store';
 import { OTHER_SECTION, SLOT_NAME, type Extra } from '../lib/types';
 
@@ -14,9 +15,10 @@ const POLL_MS = 30000;
 export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { week: string; setWeek: (w: string) => void; adding: boolean; setAdding: (b: boolean) => void; openSettings: () => void }) {
   const { data } = useStore();
   const list = useMemo(() => buildShopping(data, week), [data, week]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<Line | null>(null);
   const [editing, setEditing] = useState<Extra | null>(null);
-  const [regular, setRegular] = useState<Line | null>(null);
+  // 開いている行は、変更のあとも最新の内容で出す
+  const openLine = open ? [...list.groups.flatMap((g) => g.lines), ...list.haveLines].find((l) => l.key === open.key) ?? { ...open, have: '', haveQty: '', qty: open.fullQty } : null;
   const nextSat = includesNextSat(data, week);
   const prevNextSat = includesNextSat(data, addDays(week, -7));
 
@@ -62,41 +64,47 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
         </div>
       )}
 
-      {list.groups.map((g) => (
+      {list.groups.map((g, i) => (
         <div key={g.section}>
-          <div className="sec">
-            {g.section}
-            {g.optional && <span className="seas">残りに数えない</span>}
-          </div>
-          <div className="group">
-            {g.lines.map((l) => (
-              <LineRow
-                key={l.key}
-                line={l}
-                open={open === l.key}
-                onToggle={() => toggleLine(week, l)}
-                onOpen={() => (l.kind === 'extra' ? setEditing(l.extra!) : l.kind === 'regular' ? setRegular(l) : setOpen(open === l.key ? null : l.key))}
-              />
-            ))}
-          </div>
+          {g.optional && !list.groups[i - 1]?.optional && (
+            <div className="divider">
+              <span>ここから下は残りに数えない</span>
+            </div>
+          )}
+          <GroupView g={g} week={week} onOpen={setOpen} />
         </div>
       ))}
-      {!list.total && <p className="empty">この週の買い物はまだありません。<br />献立に料理を置くと、材料がここに出ます。</p>}
+      {!list.groups.length && !list.haveLines.length && <p className="empty">この週の買い物はまだありません。<br />献立に料理を置くと、材料がここに出ます。</p>}
 
-      {regular && (
-        <Sheet title={`毎週買う物：${regular.name}`} onClose={() => setRegular(null)}>
-          <div className="menu">
-            {regular.skipped ? (
-              <button onClick={() => (setRegularSkipped(week, regular, false), setRegular(null))}>今週も買う</button>
-            ) : (
-              <button onClick={() => (setRegularSkipped(week, regular, true), setRegular(null))}>今週は買わない（家にある）</button>
-            )}
-            <button onClick={() => (setRegular(null), openSettings())}>毎週買う物を編集する（設定）</button>
+      {list.haveLines.length > 0 && (
+        <>
+          <div className="divider have">
+            <span>🏠 今週は買う必要がない（家にある）</span>
           </div>
-          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setRegular(null)}>
-            閉じる
-          </button>
-        </Sheet>
+          <div className="group havegroup">
+            {list.haveLines.map((l) => (
+              <div key={l.key} className="item have" onClick={() => setOpen(l)}>
+                <span className="box havebox" aria-hidden>
+                  🏠
+                </span>
+                <span className="nm">
+                  {l.name}
+                  <small className="secname">{l.section}</small>
+                </span>
+                <span className="qty">{l.have === 'ALL' ? `${l.qty || '全部'}` : `${l.qty} ある`}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {openLine && (
+        <LineSheet
+          line={openLine}
+          onClose={() => setOpen(null)}
+          onHave={(h) => setHave(week, openLine, h)}
+          onEdit={openLine.kind === 'extra' ? () => (setOpen(null), setEditing(openLine.extra!)) : openLine.kind === 'regular' ? () => (setOpen(null), openSettings()) : undefined}
+        />
       )}
 
       {adding && <ExtraForm title="手で追加" onClose={() => setAdding(false)} onSave={(x) => (addExtra(week, x), setAdding(false))} />}
@@ -113,22 +121,54 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
   );
 }
 
-function LineRow({ line, open, onToggle, onOpen }: { line: Line; open: boolean; onToggle: () => void; onOpen: () => void }) {
+function GroupView({ g, week, onOpen }: { g: Group; week: string; onOpen: (l: Line) => void }) {
   return (
     <>
-      <div className={`item${line.checked ? ' done' : ''}${line.skipped ? ' skipped' : ''}`}>
-        <button className="box" aria-label={`${line.name}をチェック`} onClick={onToggle} />
-        <span className="nm" onClick={onOpen}>
-          {line.name}
-          {line.kind === 'extra' && <span className="hand">手</span>}
-          {line.kind === 'regular' && <span className="hand weekly">毎週</span>}
-        </span>
-        <span className="qty" onClick={onOpen}>
-          {line.skipped ? '今週はなし' : line.qty}
-        </span>
+      <div className="sec">{g.section}</div>
+      <div className="group">
+        {g.lines.map((l) => (
+          <div key={l.key} className={`item${l.checked ? ' done' : ''}`}>
+            <button className="box" aria-label={`${l.name}をチェック`} onClick={() => toggleLine(week, l)} />
+            <span className="nm" onClick={() => onOpen(l)}>
+              {l.name}
+              {l.kind === 'extra' && <span className="hand">手</span>}
+              {l.kind === 'regular' && <span className="hand weekly">毎週</span>}
+            </span>
+            <span className="qty" onClick={() => onOpen(l)}>
+              {l.qty}
+              {l.haveQty && <small className="havenote">家に {l.haveQty}</small>}
+            </span>
+          </div>
+        ))}
       </div>
-      {open && line.sources.length > 0 && (
-        <div className="from">
+    </>
+  );
+}
+
+/** 行を押したとき：使う料理、家にある分 */
+function LineSheet({ line, onClose, onHave, onEdit }: { line: Line; onClose: () => void; onHave: (have: string) => void; onEdit?: () => void }) {
+  const partial = line.have !== '' && line.have !== 'ALL' ? line.have : '';
+  const [n, setN] = useState(partial);
+  const v = parseQty(n);
+  return (
+    <Sheet title={line.name} onClose={onClose}>
+      <p className="note">
+        {line.kind === 'auto' ? '献立で使う分' : line.kind === 'regular' ? '毎週買う分' : '手で追加した分'}：{line.fullQty || '（分量なし）'}
+        {line.have === 'ALL' && (
+          <>
+            <br />
+            🏠 全部家にあります（今週は買わない）
+          </>
+        )}
+        {partial && (
+          <>
+            <br />
+            🏠 家に {line.haveQty} ある → 買うのは {line.qty || 'なし'}
+          </>
+        )}
+      </p>
+      {line.sources.length > 0 && (
+        <div className="from" style={{ margin: '0 0 10px' }}>
           {line.sources.map((s, i) => (
             <div key={i}>
               {s.dishName}
@@ -137,7 +177,26 @@ function LineRow({ line, open, onToggle, onOpen }: { line: Line; open: boolean; 
           ))}
         </div>
       )}
-    </>
+      {line.countable && (
+        <div className="field">
+          <label htmlFor="have-qty">家にある分{line.unit ? `（${line.unit}）` : ''}</label>
+          <div className="row">
+            <input id="have-qty" className="input" style={{ flex: 2 }} inputMode="decimal" value={n} onChange={(e) => setN(e.target.value)} placeholder="例：4" />
+            <button className="btn primary" style={{ flex: 'none' }} disabled={v == null || v <= 0} onClick={() => (onHave(n), onClose())}>
+              この分だけある
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="menu">
+        {line.have !== 'ALL' && <button onClick={() => (onHave('ALL'), onClose())}>🏠 全部家にある（今週は買わない）</button>}
+        {line.have !== '' && <button onClick={() => (onHave(''), onClose())}>家にある分を取り消す（全部買う）</button>}
+        {onEdit && <button onClick={onEdit}>{line.kind === 'extra' ? '手で追加した物を編集する' : '毎週買う物を編集する（設定）'}</button>}
+      </div>
+      <button className="btn block" style={{ marginTop: 12 }} onClick={onClose}>
+        閉じる
+      </button>
+    </Sheet>
   );
 }
 

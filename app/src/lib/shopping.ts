@@ -25,17 +25,25 @@ export interface Source {
 
 export interface Line {
   kind: 'auto' | 'extra' | 'regular';
-  key: string; // auto: checkKey / extra: extra.id
+  key: string; // auto: checkKey / extra: extra.id / regular: checkKey(週, 毎週買う物の id, '')
   name: string;
   section: string;
-  qty: string; // 表示用（単位込み）
+  qty: string; // 表示用（単位込み）。家にある分を引いたあと（家にある側の行では、家にある分）
   checked: boolean;
-  /** 毎週買う物を「今週は買わない」にした */
-  skipped: boolean;
   ingredient_id: string; // regular のときは毎週買う物の id
   unit: string;
   sources: Source[];
   extra?: Extra;
+  /** 必要な分（家にある分を引く前） */
+  fullQty: string;
+  /** 数字で数えられる分量か（「一部だけ家にある」を入れられる） */
+  countable: boolean;
+  /** 家にある分：'ALL'＝全部、数字＝その分、''＝なし（§5.13） */
+  have: string;
+  /** 家にある分の表示（'4 個'）。無ければ '' */
+  haveQty: string;
+  /** 家にある分を持つ checks の行の key */
+  haveKey: string;
 }
 
 export interface Group {
@@ -47,7 +55,10 @@ export interface Group {
 
 export interface ShoppingList {
   dates: string[];
+  /** 買う物（数える売り場 → 数えない売り場の順） */
   groups: Group[];
+  /** 今週は買う必要がない（家にある）物。売り場の順 */
+  haveLines: Line[];
   total: number;
   remaining: number;
   /** 対象期間に置かれているのに材料が 1 つも無い料理の名前（材料の登録漏れに気づけるように） */
@@ -69,8 +80,10 @@ function itemQty(raw: string, scale: number): { n: number | null; text: string |
   return { n: null, text: t || null };
 }
 
-/** 並び順：未チェック → チェック済み → 今週は買わない */
-const rank = (l: Line) => (l.skipped ? 2 : l.checked ? 1 : 0);
+/** 並び順：未チェック → チェック済み */
+const rank = (l: Line) => (l.checked ? 1 : 0);
+
+type RawLine = Omit<Line, 'qty' | 'fullQty' | 'countable' | 'have' | 'haveQty'> & { sum: number | null; texts: string[]; haveRaw: string };
 
 export function buildShopping(data: Data, week: string): ShoppingList {
   const dates = targetDates(data, week);
@@ -128,72 +141,102 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     acc.delete(key);
   }
 
-  const lines: Line[] = [];
+  const raws: RawLine[] = [];
   for (const [key, a] of acc) {
     const ing = ings.get(a.ingredient_id);
-    const section = ing && order.includes(ing.section) ? ing.section : OTHER_SECTION;
-    lines.push({
+    raws.push({
       kind: 'auto',
       key,
       name: ing?.name ?? '（不明な食材）',
-      section,
-      qty: qtyText(a.sum, a.texts, a.unit),
-      checked: isTrue(checks.get(key)?.checked),
-      skipped: false,
-      ingredient_id: a.ingredient_id,
+      section: ing && order.includes(ing.section) ? ing.section : OTHER_SECTION,
+      sum: a.sum,
+      texts: a.texts,
       unit: a.unit,
+      checked: isTrue(checks.get(key)?.checked),
+      ingredient_id: a.ingredient_id,
       sources: a.sources,
+      haveKey: key,
+      haveRaw: checks.get(key)?.have ?? '',
     });
   }
   for (const x of data.extras.filter((e) => e.week === week)) {
     const n = parseQty(x.qty);
-    lines.push({
+    const t = x.qty.trim();
+    const haveKey = checkKey(week, x.id, '');
+    raws.push({
       kind: 'extra',
       key: x.id,
       name: x.name,
       section: order.includes(x.section) ? x.section : OTHER_SECTION,
-      qty: n != null ? qtyText(n, [], x.unit) : qtyText(null, x.qty.trim() ? [x.qty.trim()] : [], x.unit) + (x.qty.trim() && x.unit ? ` ${x.unit}` : ''),
-      checked: isTrue(x.checked),
-      skipped: false,
-      ingredient_id: x.ingredient_id,
+      sum: n,
+      texts: n == null && t ? [t + (x.unit ? ` ${x.unit}` : '')] : [],
       unit: x.unit,
+      checked: isTrue(x.checked),
+      ingredient_id: x.ingredient_id,
       sources: [],
       extra: x,
+      haveKey,
+      haveRaw: checks.get(haveKey)?.have ?? '',
     });
   }
-
-  // 毎週買う物（チェックは checks に「週|毎週買う物の id|」で持つ。'SKIP' は今週は買わない）
+  // 毎週買う物（チェックは checks に「週|毎週買う物の id|」で持つ。古い 'SKIP' は「全部家にある」と読む）
   for (const r of regulars(data)) {
     const key = checkKey(week, r.id, '');
-    const c = checks.get(key)?.checked;
+    const c = checks.get(key);
     const n = parseQty(r.qty);
-    lines.push({
+    const t = [r.qty.trim(), r.unit].filter(Boolean).join(' ');
+    raws.push({
       kind: 'regular',
       key,
       name: r.name,
       section: order.includes(r.section) ? r.section : OTHER_SECTION,
-      qty: n != null ? qtyText(n, [], r.unit) : [r.qty.trim(), r.unit].filter(Boolean).join(' '),
-      checked: isTrue(c),
-      skipped: c === 'SKIP',
+      sum: n,
+      texts: n == null && t ? [t] : [],
+      unit: n != null ? r.unit : '',
+      checked: isTrue(c?.checked),
       ingredient_id: r.id,
-      unit: '',
       sources: [],
+      haveKey: key,
+      haveRaw: c?.have || (c?.checked === 'SKIP' ? 'ALL' : ''),
     });
   }
 
+  // 家にある分を分ける（§5.13）
+  const lines: Line[] = [];
+  const haveLines: Line[] = [];
+  for (const { sum, texts, haveRaw, ...r } of raws) {
+    const fullQty = qtyText(sum, texts, r.unit);
+    const base: Line = { ...r, qty: fullQty, fullQty, countable: sum != null, have: '', haveQty: '' };
+    const n = haveRaw === 'ALL' ? null : parseQty(haveRaw);
+    if (haveRaw === 'ALL' || (n != null && n > 0 && sum != null && n >= sum && !texts.length)) {
+      haveLines.push({ ...base, have: 'ALL', haveQty: fullQty });
+    } else if (n != null && n > 0 && sum != null) {
+      const haveQty = qtyText(Math.min(n, sum), [], r.unit);
+      lines.push({ ...base, qty: qtyText(n >= sum ? null : sum - n, texts, r.unit), have: haveRaw, haveQty });
+      haveLines.push({ ...base, qty: haveQty, have: haveRaw, haveQty });
+    } else {
+      lines.push(base);
+    }
+  }
+
   const optional = new Set(optionalSections(data));
+  // 数えない売り場は、設定の並びに関係なく下にまとめる
   const groupOrder = [...order, OTHER_SECTION];
+  const sorted = [...groupOrder.filter((s) => !optional.has(s)), ...groupOrder.filter((s) => optional.has(s))];
   const groups: Group[] = [];
-  for (const section of groupOrder) {
+  for (const section of sorted) {
     const ls = lines
       .filter((l) => l.section === section)
       .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ja'));
     if (ls.length) groups.push({ section, lines: ls, optional: optional.has(section) });
   }
-  const active = lines.filter((l) => !l.skipped && !optional.has(l.section));
+  const active = lines.filter((l) => !optional.has(l.section));
+  const secRank = (l: Line) => groupOrder.indexOf(l.section);
+  haveLines.sort((a, b) => secRank(a) - secRank(b) || a.name.localeCompare(b.name, 'ja'));
   return {
     dates,
     groups,
+    haveLines,
     total: active.length,
     remaining: active.filter((l) => !l.checked).length,
     noItemDishes,

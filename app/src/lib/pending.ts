@@ -1,6 +1,7 @@
 // 保存前の「変更の明細」の文言。
 
 import { mdw } from './dates';
+import { regulars } from './model';
 import type { Pending } from './store';
 import { SLOT_NAME, type Data, type Slot } from './types';
 
@@ -51,7 +52,15 @@ export function describePending(p: Pending, data: Data, server: Data): string {
       else what = p.key;
       break;
     case 'checks':
-      what = data.ingredients.find((i) => i.id === row.ingredient_id)?.name ?? (row.checked === 'SKIP' ? '今週は買わない' : '');
+      {
+        const name =
+          data.ingredients.find((i) => i.id === row.ingredient_id)?.name ??
+          data.extras.find((x) => x.id === row.ingredient_id)?.name ??
+          regulars(data).find((r) => r.id === row.ingredient_id)?.name ??
+          '';
+        const prev = server.checks.find((c) => c.key === p.key);
+        what = row.have !== undefined && row.have !== (prev?.have ?? '') ? `家にある：${name}` : name;
+      }
       break;
   }
   return `${SHEET_LABEL[p.sheet]}を${verb}${what ? `：${what}` : ''}`;

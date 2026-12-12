@@ -62,6 +62,8 @@ export interface Check extends Meta {
   ingredient_id: string;
   unit: string;
   checked: string;
+  /** 家にある分（§5.13）。'ALL'＝全部ある、数字＝その分だけある、空＝なし */
+  have?: string;
 }
 
 export interface Setting extends Meta {
@@ -120,7 +122,7 @@ export const COLUMNS: Record<SheetName, string[]> = {
   dish_items: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'],
   meals: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note'],
   extras: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'],
-  checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by'],
+  checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have'],
   settings: ['key', 'value', 'updated_at', 'updated_by'],
   wishes: ['id', 'dish_id', 'memo', 'meal_id', 'planned_date', 'updated_at', 'updated_by'],
 };

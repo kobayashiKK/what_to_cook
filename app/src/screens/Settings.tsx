@@ -60,7 +60,7 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
         </button>
       </div>
       <p className="note" style={{ margin: '4px 2px 0' }}>
-        毎週の買い物リストに自動で入ります（おむつ・牛乳など）。家にある週は、買い物リストで「今週は買わない」にできます。
+        毎週の買い物リストに自動で入ります（おむつ・牛乳など）。家にある週は、買い物リストで行を押して「家にある」にできます。
       </p>
 
       <div className="sec">マスタ</div>

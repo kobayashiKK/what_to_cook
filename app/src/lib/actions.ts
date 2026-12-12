@@ -179,18 +179,26 @@ export function setSections(list: string[], optional?: string[]) {
 // ───────── 買い物リスト ─────────
 
 export function toggleLine(week: string, line: Line) {
-  // 「今週は買わない」の物を押したら、結局買ったのでチェック済みにする
   const checked = line.checked ? 'FALSE' : 'TRUE';
   if (line.kind === 'extra' && line.extra) {
     upsert('extras', { ...line.extra, checked });
   } else {
-    upsert('checks', { key: checkKey(week, line.ingredient_id, line.unit), week, ingredient_id: line.ingredient_id, unit: line.unit, checked });
+    const cur = data().checks.find((c) => c.key === line.key);
+    upsert('checks', { ...cur, key: line.key, week, ingredient_id: line.ingredient_id, unit: line.unit, checked });
   }
 }
 
-/** 毎週買う物を、この週だけ買わない／やっぱり買う */
-export function setRegularSkipped(week: string, line: Line, skipped: boolean) {
-  upsert('checks', { key: checkKey(week, line.ingredient_id, ''), week, ingredient_id: line.ingredient_id, unit: '', checked: skipped ? 'SKIP' : 'FALSE' });
+/**
+ * 家にある分を入れる（§5.13）。have：'ALL'＝全部ある、数字＝その分だけある、''＝取り消す。
+ * 手で追加した物も、checks に「週|手で追加した物の id|」の行で持つ。
+ */
+export function setHave(week: string, line: Line, have: string) {
+  const cur = data().checks.find((c) => c.key === line.haveKey);
+  const ingredientId = line.kind === 'extra' ? line.extra!.id : line.ingredient_id;
+  const unit = line.kind === 'auto' ? line.unit : '';
+  // 古い「今週は買わない」（'SKIP'）は、家にある分に置き換える
+  const checked = cur?.checked === 'SKIP' ? 'FALSE' : (cur?.checked ?? 'FALSE');
+  upsert('checks', { ...cur, key: line.haveKey, week, ingredient_id: ingredientId, unit, checked, have: have.trim() });
 }
 
 export function setRegulars(list: Regular[]) {
@@ -206,7 +214,12 @@ export function updateExtra(x: Extra) {
 }
 
 export function removeExtra(id: string) {
-  remove('extras', id);
+  batch(() => {
+    const x = data().extras.find((e) => e.id === id);
+    remove('extras', id);
+    // 家にある分の行も消す
+    if (x && data().checks.some((c) => c.key === checkKey(x.week, id, ''))) remove('checks', checkKey(x.week, id, ''));
+  });
 }
 
 // ───────── 料理・食材 ─────────

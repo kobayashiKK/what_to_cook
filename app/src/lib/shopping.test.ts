@@ -128,7 +128,7 @@ describe('buildShopping（§5.4）', () => {
     expect(buildShopping(fixture(), W).noItemDishes).toEqual([]);
   });
 
-  it('毎週買う物は毎週のリストに入り、チェックはその週だけ。今週は買わないは末尾で数に入らない', () => {
+  it('毎週買う物は毎週のリストに入り、チェックはその週だけ。古い「今週は買わない」（SKIP）は家にあるに出て数に入らない', () => {
     const d = fixture();
     d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
     d.settings.push({
@@ -143,15 +143,67 @@ describe('buildShopping（§5.4）', () => {
     d.checks.push({ key: `${W}|r1|`, week: W, ingredient_id: 'r1', unit: '', checked: 'TRUE' });
     d.checks.push({ key: `${W}|r2|`, week: W, ingredient_id: 'r2', unit: '', checked: 'SKIP' });
     const list = buildShopping(d, W);
-    expect(list.groups.flatMap((g) => g.lines.map((l) => [l.name, l.checked, l.skipped]))).toEqual([
-      ['おむつ', true, false],
-      ['牛乳', false, true],
-      ['電池', false, false],
+    expect(list.groups.flatMap((g) => g.lines.map((l) => [l.name, l.checked]))).toEqual([
+      ['おむつ', true],
+      ['電池', false],
     ]);
+    expect(list.haveLines.map((l) => [l.name, l.have, l.qty])).toEqual([['牛乳', 'ALL', '2 本']]);
     expect(list.total).toBe(2);
     expect(list.remaining).toBe(1);
     // 次の週はまっさら
     expect(buildShopping(d, '2026-12-19').remaining).toBe(3);
+  });
+
+  it('家にある分：卵 14 個のうち 4 個ある → 買うのは 10 個、家にあるに 4 個。数は買う側で 1 品', () => {
+    const d = fixture();
+    const key = `${W}|i_egg|個`;
+    d.checks.push({ key, week: W, ingredient_id: 'i_egg', unit: '個', checked: 'FALSE', have: '4' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual(['卵/卵 10 個', '米/米 7 合']);
+    const egg = list.groups.flatMap((g) => g.lines).find((l) => l.name === '卵')!;
+    expect([egg.fullQty, egg.haveQty, egg.countable]).toEqual(['14 個', '4 個', true]);
+    expect(list.haveLines.map((l) => [l.name, l.section, l.qty, l.have])).toEqual([['卵', '卵', '4 個', '4']]);
+    expect([list.total, list.remaining]).toEqual([2, 2]);
+  });
+
+  it('家にある分が必要な分以上、または「全部」なら、買う側から消えて家にあるだけに出る', () => {
+    const d = fixture();
+    d.checks.push({ key: `${W}|i_egg|個`, week: W, ingredient_id: 'i_egg', unit: '個', checked: 'FALSE', have: '20' });
+    d.checks.push({ key: `${W}|i_rice|合`, week: W, ingredient_id: 'i_rice', unit: '合', checked: 'FALSE', have: 'ALL' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toEqual([]);
+    expect(list.haveLines.map((l) => [l.name, l.qty, l.have])).toEqual([
+      ['卵', '14 個', 'ALL'],
+      ['米', '7 合', 'ALL'],
+    ]);
+    expect(list.total).toBe(0);
+  });
+
+  it('「少々」が混ざる物は、数字の分だけ家にあるにでき、少々は買う側に残る。手で追加した物も家にあるにできる', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default');
+    d.meals.push(meal('2026-12-14', 'dinner', 'd_oyako'));
+    d.dish_items.push({ id: 'z1', dish_id: 'd_oyako', ingredient_id: 'i_onion', qty: '少々', unit: '', sort: '9' });
+    d.checks.push({ key: `${W}|i_onion|個`, week: W, ingredient_id: 'i_onion', unit: '個', checked: 'FALSE', have: '1' });
+    d.extras.push({ id: 'x1', week: W, name: '牛乳', qty: '2', unit: '本', section: '乳製品', ingredient_id: '', checked: 'FALSE' });
+    d.checks.push({ key: `${W}|x1|`, week: W, ingredient_id: 'x1', unit: '', checked: 'FALSE', have: '1' });
+    const list = buildShopping(d, W);
+    expect(names(list)).toContain('野菜/玉ねぎ 少々');
+    expect(names(list)).toContain('乳製品/牛乳 1 本');
+    expect(list.haveLines.map((l) => [l.name, l.qty])).toEqual([
+      ['玉ねぎ', '1/2 個'],
+      ['牛乳', '1 本'],
+    ]);
+  });
+
+  it('数えない売り場は、設定の並びに関係なく数える売り場の下に出る', () => {
+    const d = fixture();
+    d.settings = d.settings.filter((s) => s.key !== 'breakfast_default' && s.key !== 'sections');
+    d.settings.push({ key: 'sections', value: 'あったら買いたインパラ,野菜' });
+    d.settings.push({ key: 'optional_sections', value: 'あったら買いたインパラ' });
+    d.extras.push({ id: 'x1', week: W, name: 'いいチーズ', qty: '', unit: '', section: 'あったら買いたインパラ', ingredient_id: '', checked: 'FALSE' });
+    d.extras.push({ id: 'x2', week: W, name: 'にんじん', qty: '', unit: '', section: '野菜', ingredient_id: '', checked: 'FALSE' });
+    expect(buildShopping(d, W).groups.map((g) => g.section)).toEqual(['野菜', 'あったら買いたインパラ']);
   });
 
   it('毎週買う物の設定が壊れていても落ちない', () => {

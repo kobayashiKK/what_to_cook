@@ -34,11 +34,12 @@ export interface State {
   lastLoaded: string | null;
 }
 
-/** チェックと手で追加した物は、押してから少し待って自動で保存する（設計書 §6.3） */
-export const AUTO_SAVE_SHEETS: SheetName[] = ['checks', 'extras'];
-/** 自動で保存する変更か（チェック・手で追加・「次の土曜分も含める」） */
-export const isAutoSave = (p: Pending) => AUTO_SAVE_SHEETS.includes(p.sheet) || (p.sheet === 'settings' && p.key.startsWith('next_sat:'));
-const AUTO_SAVE_DELAY = 3000;
+/**
+ * 買い物リストの操作（チェック・家にある分・手で追加・次の土曜分）は「最後に保存した人が正」でよいので、
+ * 保存のときに競合を判定しない（設計書 §6.3）。自動では保存しない。
+ */
+const NO_CONFLICT_SHEETS: SheetName[] = ['checks', 'extras'];
+export const isLastWriteWins = (p: Pending) => NO_CONFLICT_SHEETS.includes(p.sheet) || (p.sheet === 'settings' && p.key.startsWith('next_sat:'));
 
 const LS_CONN = 'wtc_conn';
 const LS_CACHE = 'wtc_cache';
@@ -172,7 +173,6 @@ export function batch(fn: () => void) {
       const p = batchPending!;
       batchPending = null;
       set({ pending: p });
-      maybeScheduleAutoSave();
     }
   }
 }
@@ -187,7 +187,6 @@ function editPending(fn: (p: Record<string, Pending>) => void) {
   const p = { ...state.pending };
   fn(p);
   set({ pending: p });
-  maybeScheduleAutoSave();
 }
 
 export function upsert<S extends SheetName>(sheet: S, row: RowOf<S>) {
@@ -347,7 +346,7 @@ export async function save(force = false): Promise<boolean> {
   if (!Object.keys(sent).length) return true;
   set({ saving: true, error: null });
   try {
-    const res = await call(conn, 'save', { changes: Object.values(sent).map((p) => toChange(p, force)), user: conn.name });
+    const res = await call(conn, 'save', { changes: Object.values(sent).map((p) => toChange(p, force || isLastWriteWins(p))), user: conn.name });
     if (!res.ok) {
       if (res.error === 'conflict') {
         set({ saving: false, conflicts: res.conflicts ?? [] });
@@ -385,40 +384,6 @@ export async function resolveByOverwrite() {
 
 export function dismissError() {
   set({ error: null });
-}
-
-// ───────────────────────── 自動保存（チェック・手で追加） ─────────────────────────
-
-let autoTimer: ReturnType<typeof setTimeout> | null = null;
-
-function maybeScheduleAutoSave() {
-  if (!Object.values(state.pending).some(isAutoSave)) return;
-  if (autoTimer) clearTimeout(autoTimer);
-  autoTimer = setTimeout(() => {
-    autoTimer = null;
-    void autoSave();
-  }, AUTO_SAVE_DELAY);
-}
-
-/** チェック・手で追加・次の土曜分だけを送る。最後に押した人が正なので、競合は判定しない */
-export async function autoSave(): Promise<void> {
-  const conn = state.conn;
-  if (!conn) return;
-  if (state.saving) {
-    maybeScheduleAutoSave();
-    return;
-  }
-  const sent: Record<string, Pending> = {};
-  for (const [k, p] of Object.entries(state.pending)) if (isAutoSave(p)) sent[k] = p;
-  if (!Object.keys(sent).length) return;
-  set({ saving: true });
-  try {
-    const res = await call(conn, 'save', { changes: Object.values(sent).map((p) => toChange(p, true)), user: conn.name });
-    set({ saving: false });
-    if (res.ok) applySaved(sent, res.saved ?? []);
-  } catch {
-    set({ saving: false });
-  }
 }
 
 export function pendingCount(): number {

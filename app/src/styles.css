@@ -159,8 +159,6 @@ textarea.input { min-height: 60px; resize: vertical; }
 
 /* 毎週買う物 */
 .hand.weekly { background: #e6f2ea; color: var(--green); }
-.item.skipped { color: #b5b0a5; }
-.item.skipped .box { border-style: dashed; }
 
 /* 残り物 */
 .chip.left { background: #e6f2ea; color: #2f6b45; }
@@ -171,3 +169,12 @@ textarea.input { min-height: 60px; resize: vertical; }
 .chip.eatout { background: #fdeee4; color: #8a4b22; }
 .chip .place { font-size: 10px; margin-left: 4px; color: #a8755a; }
 .eatoutbtn { margin-bottom: 10px; }
+.divider { display: flex; align-items: center; gap: 8px; margin: 22px 2px 4px; font-size: 11px; font-weight: 700; color: var(--sub); }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 2px dashed #cfc8b8; }
+.divider.have { color: #8a6d3b; }
+.divider.have::before, .divider.have::after { border-top-style: solid; border-color: #e3d3a8; }
+.havegroup { background: #fbf7ec; }
+.item.have { color: #8a7f6a; cursor: pointer; }
+.box.havebox { border: none; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
+.secname { font-size: 10px; color: var(--sub); margin-left: 6px; font-weight: 400; }
+.havenote { display: block; font-size: 10px; color: #8a6d3b; text-align: right; }
