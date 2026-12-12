@@ -82,7 +82,7 @@ export function DishPicker({
     return (
       <Sheet title={title} onClose={onClose}>
         <p className="note">
-          {eat ? '🍴 外食の枠です。材料が無いので買い物リストには入りません。' : '🧊 冷凍食品の枠です。何を買うかは決めなくて大丈夫。買い物リストに「冷凍食品」として入ります。'}
+          {eat ? '🍴 外食の枠です。材料が無いので買い物リストには入りません。' : '🍲 冷凍食品の枠です。何を買うかは決めなくて大丈夫。買い物リストに「冷凍食品」として入ります。'}
         </p>
         <input
           className="search"
@@ -115,7 +115,7 @@ export function DishPicker({
         )}
         {onFrozen && !kw && (
           <button className="pick eatoutpick" onClick={() => setMode('frozen')}>
-            <span>🧊 冷凍食品にする（買う物は未定）</span>
+            <span>🍲 冷凍食品にする（買う物は未定）</span>
           </button>
         )}
         {kw && !exact && (
@@ -149,7 +149,7 @@ export function DishPicker({
       {withLeftover && (
         <label className="check" style={{ marginTop: 10 }}>
           <input type="checkbox" checked={leftover} onChange={(e) => setLeftover(e.target.checked)} />
-          🍱 残り物として置く（買い物リストに入れない）
+          🍛 残り物として置く（買い物リストに入れない）
         </label>
       )}
       {withScale && !leftover && <ScalePicker value={scale} onChange={setScale} />}

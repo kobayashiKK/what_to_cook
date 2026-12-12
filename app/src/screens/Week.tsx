@@ -89,13 +89,13 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                     >
                       {e.eatout || e.frozen ? (
                         <>
-                          {e.eatout ? '🍴 外食' : '🧊 冷凍食品'}
+                          {e.eatout ? '🍴 外食' : '🍲 冷凍食品'}
                           {e.note && <small className="place">{e.note}</small>}
                         </>
                       ) : (
                         <>
                       {e.meal && wishOfMeal(data, e.meal.id) && <span title="食べたいものから">🙋</span>}
-                      {e.leftover && <span title="残り物">🍱</span>}
+                      {e.leftover && <span title="残り物">🍛</span>}
                       {dishName(e.dish_id)}
                       {e.leftover ? <small className="lefttag">残り</small> : e.scale !== 1 && <em>{scaleLabel(e.scale)}</em>}
                         </>
@@ -199,7 +199,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           title={
             <>
               {mdw(menu.date)}
-              {SLOT_NAME[menu.slot]}：{menuEntry.eatout ? '🍴 外食' : '🧊 冷凍食品'}
+              {SLOT_NAME[menu.slot]}：{menuEntry.eatout ? '🍴 外食' : '🍲 冷凍食品'}
             </>
           }
           onClose={() => setMenu(null)}
@@ -264,7 +264,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           )}
           {menuEntry.meal && wishOfMeal(data, menuEntry.meal.id) && <p className="note">🙋 食べたいものから置いた料理です。外すと食べたいものに戻ります。</p>}
           {menuEntry.leftover ? (
-            <p className="note">🍱 残り物です。買い物リストには入りません。</p>
+            <p className="note">🍛 残り物です。買い物リストには入りません。</p>
           ) : (
             <ScalePicker value={menuEntry.scale} onChange={(s) => setMealScale(menu.date, menu.slot, menu.index, s)} />
           )}
@@ -286,7 +286,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                   setMenu(null);
                 }}
               >
-                🍱 残りを別の日に置く
+                🍛 残りを別の日に置く
               </button>
             )}
             {menuEntry.leftover ? (

@@ -17,9 +17,9 @@ export interface SlotTarget {
 function entryNames(data: Data, entries: SlotEntry[]): string[] {
   return entries.map((e) => {
     if (e.eatout) return `🍴外食${e.note ? `（${e.note}）` : ''}`;
-    if (e.frozen) return `🧊冷凍食品${e.note ? `（${e.note}）` : ''}`;
+    if (e.frozen) return `🍲冷凍食品${e.note ? `（${e.note}）` : ''}`;
     const name = data.dishes.find((d) => d.id === e.dish_id)?.name ?? '（削除された料理）';
-    return e.leftover ? `🍱${name}` : name;
+    return e.leftover ? `🍛${name}` : name;
   });
 }
 
