@@ -185,3 +185,11 @@ textarea.input { min-height: 60px; resize: vertical; }
 .box.havebox { border: none; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
 .secname { font-size: 10px; color: var(--sub); margin-left: 6px; font-weight: 400; }
 .havenote { display: block; font-size: 10px; color: #8a6d3b; text-align: right; }
+
+/* 献立：スワイプで週を移ったときのスライド */
+.weekdays { touch-action: pan-y; }
+.weekdays.slide-next { animation: slideNext .22s ease-out; }
+.weekdays.slide-prev { animation: slidePrev .22s ease-out; }
+@keyframes slideNext { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes slidePrev { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .weekdays.slide-next, .weekdays.slide-prev { animation: none; } }
