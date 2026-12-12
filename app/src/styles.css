@@ -173,6 +173,7 @@ textarea.input { min-height: 60px; resize: vertical; }
 .btn.on-soft { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .btn.faint { color: #b5b0a5; font-size: 12px; }
 .chip.eatout { background: #fdeee4; color: #8a4b22; }
+.chip.frozen { background: #e6f1fb; color: #24577f; }
 .chip .place { font-size: 10px; margin-left: 4px; color: #a8755a; }
 .eatoutpick { color: #8a4b22; }
 .divider { display: flex; align-items: center; gap: 8px; margin: 22px 2px 4px; font-size: 11px; font-weight: 700; color: var(--sub); }

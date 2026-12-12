@@ -3,11 +3,11 @@ import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addEatout, addMeal, removeMeal, setEatoutPlace, restoreBreakfast, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
+import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfast, restoreDinner, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { dayOfWeek, mdw, today, weekDates } from '../lib/dates';
-import { breakfastDefault, isBreakfastCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
+import { breakfastDefault, dinnerDefault, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
 import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
@@ -27,6 +27,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   const t = today();
   const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
   const hasDefault = breakfastDefault(data).length > 0;
+  const dinnerDef = dinnerDefault(data);
 
   const menuEntry = menu ? slotEntries(data, menu.date, menu.slot)[menu.index] : undefined;
   const menuDish = menuEntry ? data.dishes.find((d) => d.id === menuEntry.dish_id) : undefined;
@@ -45,19 +46,25 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
             </h3>
             {SLOTS.map((slot) => {
               const entries = slotEntries(data, date, slot);
-              const isDef = entries.length > 0 && entries[0].isDefault;
+              const isDef = slot === 'breakfast' && entries.length > 0 && entries[0].isDefault;
+              // 手で変えた日の夕食に、いつもの夕食（ごはん）が足りなければ戻せるように
+              const dinnerMissing =
+                slot === 'dinner' &&
+                isDinnerCustom(data, date) &&
+                !entries.some((e) => e.eatout) &&
+                dinnerDef.some((b) => !entries.some((e) => !e.leftover && e.dish_id === b.dish_id));
               return (
                 <div className="slot" key={slot}>
                   <span className={`sl ${slot}`}>{SLOT_LABEL[slot]}</span>
                   {entries.map((e, i) => (
                     <button
                       key={e.meal?.id ?? `def${i}`}
-                      className={`chip${e.isDefault ? ' def' : ''}${e.leftover ? ' left' : ''}${e.eatout ? ' eatout' : ''}`}
+                      className={`chip${e.isDefault ? ' def' : ''}${e.leftover ? ' left' : ''}${e.eatout ? ' eatout' : ''}${e.frozen ? ' frozen' : ''}`}
                       onClick={() => setMenu({ date, slot, index: i })}
                     >
-                      {e.eatout ? (
+                      {e.eatout || e.frozen ? (
                         <>
-                          🍴 外食
+                          {e.eatout ? '🍴 外食' : '🧊 冷凍食品'}
                           {e.note && <small className="place">{e.note}</small>}
                         </>
                       ) : (
@@ -79,6 +86,11 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
                       いつもの朝食に戻す
                     </button>
                   )}
+                  {dinnerMissing && (
+                    <button className="btn ghost" style={{ fontSize: 11, marginLeft: 'auto' }} onClick={() => restoreDinner(date)}>
+                      {dinnerDef.map((b) => dishName(b.dish_id)).join('・')}を戻す
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -94,6 +106,10 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           onClose={() => setAdding(null)}
           onEatout={(place) => {
             addEatout(adding.date, adding.slot, place);
+            setAdding(null);
+          }}
+          onFrozen={(memo) => {
+            addFrozen(adding.date, adding.slot, memo);
             setAdding(null);
           }}
           onPick={(dishId, scale, opts) => {
@@ -152,29 +168,43 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         />
       )}
 
-      {menu && menuEntry?.eatout && (
+      {menu && (menuEntry?.eatout || menuEntry?.frozen) && (
         <Sheet
           title={
             <>
               {mdw(menu.date)}
-              {SLOT_NAME[menu.slot]}：🍴 外食
+              {SLOT_NAME[menu.slot]}：{menuEntry.eatout ? '🍴 外食' : '🧊 冷凍食品'}
             </>
           }
           onClose={() => setMenu(null)}
         >
-          <p className="note">材料なしの枠です。買い物リストには入りません。「作れなかった」でずらすときも動きません。</p>
+          <p className="note">
+            {menuEntry.eatout
+              ? '材料なしの枠です。買い物リストには入りません。「作れなかった」でずらすときも動きません。'
+              : '何を買うかは未定の枠です。買い物リストに「冷凍食品」として入ります（売り場は「冷凍」）。'}
+          </p>
           <div className="field">
-            <label htmlFor="eatout-place">どこで食べる？</label>
+            <label htmlFor="meal-note">{menuEntry.eatout ? 'どこで食べる？' : 'メモ（何にするか）'}</label>
             <input
-              id="eatout-place"
+              id="meal-note"
               className="input"
               key={menuEntry.meal?.id}
               defaultValue={menuEntry.note}
               placeholder="（任意）"
-              onBlur={(e) => e.target.value.trim() !== menuEntry.note && setEatoutPlace(menu.date, menu.slot, menu.index, e.target.value)}
+              onBlur={(e) => e.target.value.trim() !== menuEntry.note && setMealNote(menu.date, menu.slot, menu.index, e.target.value)}
             />
           </div>
           <div className="menu">
+            {menuEntry.frozen && menu.slot === 'dinner' && (
+              <button
+                onClick={() => {
+                  setShiftFrom(menu.date);
+                  setMenu(null);
+                }}
+              >
+                ⏩ 作れなかった（夕食を 1 日ずつ後ろへ）
+              </button>
+            )}
             <button
               className="danger"
               onClick={() => {
@@ -191,7 +221,7 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
         </Sheet>
       )}
 
-      {menu && menuEntry && !menuEntry.eatout && (
+      {menu && menuEntry && !menuEntry.eatout && !menuEntry.frozen && (
         <Sheet
           title={
             <>
@@ -201,7 +231,11 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           }
           onClose={() => setMenu(null)}
         >
-          {menuEntry.isDefault && <p className="note">いつもの朝食です。変えると、この日だけ手で変えた朝食になります。</p>}
+          {menuEntry.isDefault && (
+            <p className="note">
+              {menu.slot === 'dinner' ? 'いつもの夕食です（設定で変えられます）。' : 'いつもの朝食です。'}変えると、この日だけ手で変えた{menu.slot === 'dinner' ? '夕食' : '朝食'}になります。
+            </p>
+          )}
           {menuEntry.meal && wishOfMeal(data, menuEntry.meal.id) && <p className="note">🙋 食べたいものから置いた料理です。外すと食べたいものに戻ります。</p>}
           {menuEntry.leftover ? (
             <p className="note">🍱 残り物です。買い物リストには入りません。</p>

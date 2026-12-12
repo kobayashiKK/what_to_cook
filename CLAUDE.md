@@ -12,6 +12,8 @@
 - 食べたいもの（`wishes`）：献立に入れると `meal_id`・`planned_date` が入る。献立から外す操作では必ず未割り当てに戻す（`actions.ts`）。
 - 残り物：`meals.leftover = 'TRUE'`。買い物リストに入れない（`shopping.ts`）。列を足すときは `SHEETS` の末尾に。Apps Script が保存時・setup 時に足りない列を末尾に足す（`ensureColumns_`）。
 - 外食：`meals.eatout = 'TRUE'`、`dish_id` は空、場所は `note`。買い物リストに入れない。夕食をずらすときは動かさず、その日を飛ばす（`model.ts` の `planDinnerShift`）。
+- いつもの夕食：`dinner_default`（無ければ「ごはん」）。朝と違い置いた料理の前に足す。外すと `dinner_custom:日付` で書き出す（`model.ts` の `slotEntries`、`actions.ts` の `materializeDinner`）。テストの fixture は空にしてある。
+- 冷凍食品の仮置き：`meals.frozen = 'TRUE'`、`dish_id` は空、メモは `note`。買い物リストでは `FROZEN_ID` の 1 行（「冷凍食品 n 食分」）。
 - 家にある分：`checks.have`（`'ALL'` か数字）。`shopping.ts` が買う側と `haveLines` に分ける。手で追加した物は `週|extra.id|` の checks 行。古い `checked = 'SKIP'` は全部家にあると読む。
 - `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
 

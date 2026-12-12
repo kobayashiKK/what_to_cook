@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Dialog, Sheet } from '../components/Sheet';
-import { setBreakfastDefault, setRegulars, setSections } from '../lib/actions';
+import { setBreakfastDefault, setDinnerDefault, setRegulars, setSections } from '../lib/actions';
 import { resetDemo } from '../lib/demo';
-import { breakfastDefault, optionalSections, regulars, sections, type Regular } from '../lib/model';
+import { breakfastDefault, dinnerDefault, optionalSections, regulars, sections, type Regular } from '../lib/model';
 import { newId } from '../lib/ids';
 import { scaleLabel } from '../lib/qty';
 import { disconnect, getState, setName, useStore } from '../lib/store';
@@ -12,36 +12,19 @@ import { OTHER_SECTION } from '../lib/types';
 
 export function Settings({ openIngredients }: { openIngredients: () => void }) {
   const { data, conn, lastLoaded, pending } = useStore();
-  const bf = breakfastDefault(data);
   const secs = sections(data);
-  const [addingBf, setAddingBf] = useState(false);
-  const [bfMenu, setBfMenu] = useState<number | null>(null);
   const [editSecs, setEditSecs] = useState(false);
   const [editRegular, setEditRegular] = useState<Regular | 'new' | null>(null);
   const regs = regulars(data);
   const [editName, setEditName] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
   const hasPending = Object.keys(pending).length > 0;
 
   return (
     <>
-      <div className="sec">いつもの朝食</div>
-      <div className="card">
-        <div className="slot">
-          <span className="sl breakfast">朝</span>
-          {bf.map((b, i) => (
-            <button key={i} className="chip" onClick={() => setBfMenu(i)}>
-              {dishName(b.dish_id)}
-              {b.scale !== 1 && <em>{scaleLabel(b.scale)}</em>}
-            </button>
-          ))}
-          <button className="add" aria-label="いつもの朝食に追加" onClick={() => setAddingBf(true)}>
-            ＋
-          </button>
-        </div>
-        <p className="note">手で変えていない日の朝に自動で入ります。買い物リストにも含まれます。</p>
-      </div>
+
+      <DefaultMeal slot="breakfast" />
+      <DefaultMeal slot="dinner" />
 
       <div className="sec">毎週買う物</div>
       <div className="group">
@@ -102,35 +85,6 @@ export function Settings({ openIngredients }: { openIngredients: () => void }) {
         </button>
       </div>
 
-      {addingBf && (
-        <DishPicker
-          title="いつもの朝食に追加"
-          onClose={() => setAddingBf(false)}
-          onPick={(dish_id, scale) => {
-            setBreakfastDefault([...bf, { dish_id, scale }]);
-            setAddingBf(false);
-          }}
-        />
-      )}
-      {bfMenu !== null && bf[bfMenu] && (
-        <Sheet title={`いつもの朝食：${dishName(bf[bfMenu].dish_id)}`} onClose={() => setBfMenu(null)}>
-          <ScalePicker value={bf[bfMenu].scale} onChange={(s) => setBreakfastDefault(bf.map((b, i) => (i === bfMenu ? { ...b, scale: s } : b)))} />
-          <div className="menu">
-            <button
-              className="danger"
-              onClick={() => {
-                setBreakfastDefault(bf.filter((_, i) => i !== bfMenu));
-                setBfMenu(null);
-              }}
-            >
-              いつもの朝食から外す
-            </button>
-          </div>
-          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setBfMenu(null)}>
-            閉じる
-          </button>
-        </Sheet>
-      )}
       {editRegular && (
         <RegularForm
           initial={editRegular === 'new' ? undefined : editRegular}
@@ -319,5 +273,69 @@ function RegularForm({ initial, sections: secs, onSave, onClose, onDelete }: { i
         </button>
       )}
     </Sheet>
+  );
+}
+
+/** いつもの朝食・いつもの夕食の設定 */
+function DefaultMeal({ slot }: { slot: 'breakfast' | 'dinner' }) {
+  const { data } = useStore();
+  const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState<number | null>(null);
+  const items = slot === 'breakfast' ? breakfastDefault(data) : dinnerDefault(data);
+  const save = slot === 'breakfast' ? setBreakfastDefault : setDinnerDefault;
+  const label = slot === 'breakfast' ? 'いつもの朝食' : 'いつもの夕食';
+  const dishName = (id: string) => data.dishes.find((d) => d.id === id)?.name ?? '（削除された料理）';
+  return (
+    <>
+      <div className="sec">{label}</div>
+      <div className="card">
+        <div className="slot">
+          <span className={`sl ${slot}`}>{slot === 'breakfast' ? '朝' : '晩'}</span>
+          {items.map((b, i) => (
+            <button key={i} className="chip" onClick={() => setMenu(i)}>
+              {dishName(b.dish_id)}
+              {b.scale !== 1 && <em>{scaleLabel(b.scale)}</em>}
+            </button>
+          ))}
+          <button className="add" aria-label={`${label}に追加`} onClick={() => setAdding(true)}>
+            ＋
+          </button>
+        </div>
+        <p className="note">
+          {slot === 'breakfast'
+            ? '手で変えていない日の朝に自動で入ります。買い物リストにも含まれます。'
+            : '毎日の夕食に自動で入ります（外食の日は入りません）。その日だけ外すこともできます。買い物リストにも含まれます。'}
+        </p>
+      </div>
+      {adding && (
+        <DishPicker
+          title={`${label}に追加`}
+          onClose={() => setAdding(false)}
+          onPick={(dish_id, scale) => {
+            save([...items, { dish_id, scale }]);
+            setAdding(false);
+          }}
+        />
+      )}
+      {menu !== null && items[menu] && (
+        <Sheet title={`${label}：${dishName(items[menu].dish_id)}`} onClose={() => setMenu(null)}>
+          <ScalePicker value={items[menu].scale} onChange={(sc) => save(items.map((b, i) => (i === menu ? { ...b, scale: sc } : b)))} />
+          <div className="menu">
+            <button
+              className="danger"
+              onClick={() => {
+                save(items.filter((_, i) => i !== menu));
+                setMenu(null);
+              }}
+            >
+              {label}から外す
+            </button>
+          </div>
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setMenu(null)}>
+            閉じる
+          </button>
+        </Sheet>
+      )}
+    </>
   );
 }

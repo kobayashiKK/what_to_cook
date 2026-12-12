@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addEatout, addMeal, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -364,6 +364,114 @@ describe('外食の枠', () => {
     const b = slotEntries(store.getState().data, '2026-12-15', 'breakfast');
     expect(b.at(-1)?.eatout).toBe(true);
     expect(b.every((x) => !x.isDefault)).toBe(true);
+  });
+});
+
+describe('いつもの夕食（ごはん）', () => {
+  // fixture は dinner_default を空にしているので、ここでは設定を消して「まだ設定していない」状態にする
+  const useAutoRice = () => store.__resetForTest({ server: { ...fixture(), settings: fixture().settings.filter((x) => x.key !== 'dinner_default') } });
+  const dinner = (date: string) => slotEntries(store.getState().data, date, 'dinner').map((e) => `${e.dish_id || (e.eatout ? '外食' : '冷凍')}${e.isDefault ? '*' : ''}`);
+
+  it('設定していなければ「ごはん」が毎日の夕食に入る（シートには書かない）。置いた料理はその後ろ', () => {
+    useAutoRice();
+    expect(dinner(D)).toEqual(['d_rice*']);
+    addMeal(D, 'dinner', 'd_oyako', 1);
+    expect(dinner(D)).toEqual(['d_rice*', 'd_oyako']);
+    expect(store.getState().data.meals.map((m) => m.dish_id)).toEqual(['d_oyako']);
+    // 昼には入らない
+    expect(slotEntries(store.getState().data, D, 'lunch')).toEqual([]);
+  });
+
+  it('外食の日はごはんを出さない。冷凍食品の日は出す', () => {
+    useAutoRice();
+    addEatout(D, 'dinner', '');
+    expect(dinner(D)).toEqual(['外食']);
+    addFrozen('2026-12-15', 'dinner', '');
+    expect(dinner('2026-12-15')).toEqual(['d_rice*', '冷凍']);
+  });
+
+  it('ごはんを外す・量を変えると、その日だけ手で変えた夕食になり、戻せる', () => {
+    useAutoRice();
+    addMeal(D, 'dinner', 'd_oyako', 1);
+    removeMeal(D, 'dinner', 0);
+    expect(dinner(D)).toEqual(['d_oyako']);
+    expect(store.getState().data.settings.find((x) => x.key === `dinner_custom:${D}`)?.value).toBe('TRUE');
+    expect(dinner('2026-12-15')).toEqual(['d_rice*']);
+    restoreDinner(D);
+    expect(dinner(D)).toEqual(['d_rice*', 'd_oyako']);
+    setMealScale(D, 'dinner', 0, 2);
+    const e = slotEntries(store.getState().data, D, 'dinner');
+    expect(e.map((x) => [x.dish_id, x.scale, x.isDefault])).toEqual([
+      ['d_rice', 2, false],
+      ['d_oyako', 1, false],
+    ]);
+  });
+
+  it('設定で変えられ、空にすると入らない', () => {
+    useAutoRice();
+    setDinnerDefault([{ dish_id: 'd_egg', scale: 1 }]);
+    expect(dinner(D)).toEqual(['d_egg*']);
+    setDinnerDefault([]);
+    expect(dinner(D)).toEqual([]);
+    expect(dishInUse(store.getState().data, 'd_rice')).toBe(true); // 朝食で使っている
+  });
+
+  it('買い物リストに 7 日分入る', () => {
+    useAutoRice();
+    setBreakfastNone();
+    const list = buildShopping(store.getState().data, '2026-12-12');
+    expect(list.groups.flatMap((g) => g.lines).map((l) => `${l.name} ${l.qty}`)).toEqual(['米 7 合']);
+  });
+
+  it('「作れなかった」でずらしても、ごはんは動かさない（手で変えた日のごはんも）', () => {
+    useAutoRice();
+    addMeal(D, 'dinner', 'd_oyako', 1);
+    setMealScale(D, 'dinner', 0, 2); // 月は手で変えた日（ごはんが行になる）
+    shiftDinners(D);
+    expect(dinner(D)).toEqual(['d_rice']);
+    expect(dinner('2026-12-15')).toEqual(['d_rice*', 'd_oyako']);
+  });
+});
+
+function setBreakfastNone() {
+  store.upsert('settings', { key: 'breakfast_default', value: '' });
+}
+
+describe('冷凍食品の仮置き', () => {
+  it('料理なしで置け、メモを変えられる。買い物リストに「冷凍食品 n 食分」として冷凍の売り場に 1 行で入る', () => {
+    addFrozen('2026-12-14', 'dinner', ' 餃子 ');
+    addFrozen('2026-12-16', 'lunch', '');
+    const e = slotEntries(store.getState().data, '2026-12-14', 'dinner');
+    expect(e.map((x) => [x.dish_id, x.frozen, x.note])).toEqual([['', true, '餃子']]);
+    setMealNote('2026-12-14', 'dinner', 0, 'パスタ');
+    setBreakfastNone();
+    const list = buildShopping(store.getState().data, '2026-12-12');
+    expect(list.groups.map((g) => [g.section, g.lines.map((l) => `${l.name} ${l.qty}`)])).toEqual([['冷凍', ['冷凍食品 2 食分']]]);
+    expect(list.groups[0].lines[0].sources.map((s) => `${s.date} ${s.dishName}`)).toEqual(['2026-12-14 冷凍食品（パスタ）', '2026-12-16 冷凍食品']);
+    expect(list.noItemDishes).toEqual([]);
+  });
+
+  it('家にある分も入れられる（2 食分のうち 1 食分ある → 買うのは 1 食分）', () => {
+    addFrozen('2026-12-14', 'dinner', '');
+    addFrozen('2026-12-15', 'dinner', '');
+    setBreakfastNone();
+    const line = buildShopping(store.getState().data, '2026-12-12').groups[0].lines[0];
+    setHave('2026-12-12', line, '1');
+    const list = buildShopping(store.getState().data, '2026-12-12');
+    expect(list.groups[0].lines.map((l) => l.qty)).toEqual(['1 食分']);
+    expect(list.haveLines.map((l) => `${l.name} ${l.qty}`)).toEqual(['冷凍食品 1 食分']);
+  });
+
+  it('「作れなかった」でずれる。金曜からあふれても食べたいものには戻さない', () => {
+    addFrozen('2026-12-17', 'dinner', '');
+    addMeal('2026-12-18', 'dinner', 'd_pork', 1);
+    shiftDinners('2026-12-17');
+    const d = store.getState().data;
+    expect(slotEntries(d, '2026-12-18', 'dinner').map((e) => e.frozen)).toEqual([true]);
+    expect(d.wishes.map((w) => w.dish_id)).toEqual(['d_pork']);
+    addFrozen('2026-12-18', 'dinner', '');
+    shiftDinners('2026-12-18');
+    expect(store.getState().data.wishes.map((w) => w.dish_id)).toEqual(['d_pork']);
   });
 });
 

@@ -49,11 +49,31 @@ export function breakfastDefault(data: Data): BreakfastItem[] {
   return parseBreakfastDefault(getSetting(data, 'breakfast_default'));
 }
 
-export const customKey = (date: string) => `breakfast_custom:${date}`;
+/**
+ * いつもの夕食（設定 'dinner_default'）。まだ一度も設定していなければ「ごはん」という料理を 1 人前。
+ * 空にしたら（''）入れない。
+ */
+export function dinnerDefault(data: Data): BreakfastItem[] {
+  const v = getSetting(data, 'dinner_default');
+  if (v != null) return parseBreakfastDefault(v);
+  const rice = data.dishes.find((d) => d.name === 'ごはん' && !isTrue(d.archived));
+  return rice ? [{ dish_id: rice.id, scale: 1 }] : [];
+}
+
+export function slotDefault(data: Data, slot: Slot): BreakfastItem[] {
+  return slot === 'breakfast' ? breakfastDefault(data) : slot === 'dinner' ? dinnerDefault(data) : [];
+}
+
+export const customKey = (date: string, slot: Slot = 'breakfast') => `${slot}_custom:${date}`;
 export const nextSatKey = (week: string) => `next_sat:${week}`;
 
 export function isBreakfastCustom(data: Data, date: string): boolean {
   return isTrue(getSetting(data, customKey(date)));
+}
+
+/** いつもの夕食をこの日だけ手で変えた（ごはんを外した・量を変えた）か */
+export function isDinnerCustom(data: Data, date: string): boolean {
+  return isTrue(getSetting(data, customKey(date, 'dinner')));
 }
 
 export function includesNextSat(data: Data, week: string): boolean {
@@ -68,24 +88,44 @@ export interface SlotEntry {
   isDefault: boolean;
   leftover: boolean;
   eatout: boolean;
+  /** 冷凍食品の仮置き（何を買うかは未定。買い物リストに「冷凍食品」として入る） */
+  frozen: boolean;
   note: string;
 }
 
+const defaultEntry = (b: BreakfastItem): SlotEntry => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true, leftover: false, eatout: false, frozen: false, note: '' });
+
+/**
+ * 枠の中身。
+ * - 朝：手で変えていない日は、いつもの朝食だけ（置いた料理は手で変えた日にだけ出る）。
+ * - 晩：手で変えていない日は、いつもの夕食（ごはん）＋置いた料理。外食の日はいつもの夕食を出さない。
+ */
 export function slotEntries(data: Data, date: string, slot: Slot): SlotEntry[] {
-  if (slot === 'breakfast' && !isBreakfastCustom(data, date)) {
-    return breakfastDefault(data).map((b) => ({ dish_id: b.dish_id, scale: b.scale, isDefault: true, leftover: false, eatout: false, note: '' }));
-  }
-  return data.meals
+  if (slot === 'breakfast' && !isBreakfastCustom(data, date)) return breakfastDefault(data).map(defaultEntry);
+  const rows = data.meals
     .filter((m) => m.date === date && m.slot === slot)
     .sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0))
-    .map((m) => ({ dish_id: m.dish_id, scale: parseScale(m.scale), meal: m, isDefault: false, leftover: isTrue(m.leftover), eatout: isTrue(m.eatout), note: m.note ?? '' }));
+    .map(
+      (m): SlotEntry => ({
+        dish_id: m.dish_id,
+        scale: parseScale(m.scale),
+        meal: m,
+        isDefault: false,
+        leftover: isTrue(m.leftover),
+        eatout: isTrue(m.eatout),
+        frozen: isTrue(m.frozen),
+        note: m.note ?? '',
+      }),
+    );
+  if (slot === 'dinner' && !isDinnerCustom(data, date) && !rows.some((e) => e.eatout)) return [...dinnerDefault(data).map(defaultEntry), ...rows];
+  return rows;
 }
 
 /** 料理ごとの最後に作った日（today 以前で最も新しい日。残り物は数えない） */
 export function lastUsed(data: Data, today: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const m of data.meals) {
-    if (m.date > today || isTrue(m.leftover) || isTrue(m.eatout)) continue;
+    if (m.date > today || isTrue(m.leftover) || isTrue(m.eatout) || isTrue(m.frozen)) continue;
     const cur = out.get(m.dish_id);
     if (!cur || m.date > cur) out.set(m.dish_id, m.date);
   }
@@ -95,7 +135,7 @@ export function lastUsed(data: Data, today: string): Map<string, string> {
 /** 献立や材料で使われているか（使われていれば削除せず archived にする） */
 export function dishInUse(data: Data, dishId: string): boolean {
   if (!dishId) return false;
-  return data.meals.some((m) => m.dish_id === dishId) || breakfastDefault(data).some((b) => b.dish_id === dishId) || data.wishes.some((w) => w.dish_id === dishId);
+  return data.meals.some((m) => m.dish_id === dishId) || breakfastDefault(data).some((b) => b.dish_id === dishId) || dinnerDefault(data).some((b) => b.dish_id === dishId) || data.wishes.some((w) => w.dish_id === dishId);
 }
 
 export function ingredientInUse(data: Data, ingId: string): boolean {
@@ -165,8 +205,11 @@ export interface DinnerShiftPlan {
 
 const dinnersOn = (data: Data, date: string) =>
   data.meals.filter((m) => m.date === date && m.slot === 'dinner').sort((a, b) => Number(a.sort || 0) - Number(b.sort || 0));
-/** 動かす夕食（外食は日にちが決まっているので動かさない） */
-const movableDinners = (data: Data, date: string) => dinnersOn(data, date).filter((m) => !isTrue(m.eatout));
+/** 動かす夕食（外食は日にちが決まっているので動かさない。いつもの夕食（ごはん）は毎日あるので動かさない） */
+const movableDinners = (data: Data, date: string) => {
+  const def = new Set(dinnerDefault(data).map((b) => b.dish_id));
+  return dinnersOn(data, date).filter((m) => !isTrue(m.eatout) && !(def.has(m.dish_id) && !isTrue(m.leftover)));
+};
 const isEatoutDay = (data: Data, date: string) => dinnersOn(data, date).some((m) => isTrue(m.eatout));
 
 /**

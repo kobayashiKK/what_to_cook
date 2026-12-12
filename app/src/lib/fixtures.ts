@@ -38,6 +38,8 @@ export function fixture(): Data {
   ]);
   d.settings.push({ key: 'sections', value: '果物,パン,野菜,豆腐,魚,日用品,乾物・缶詰,肉,乳製品,卵,冷凍,菓子,米', updated_at: 't0' });
   d.settings.push({ key: 'breakfast_default', value: 'd_rice:1,d_egg:1', updated_at: 't0' });
+  // いつもの夕食は空にしておく（ごはんの自動の既定は個別のテストで確かめる）
+  d.settings.push({ key: 'dinner_default', value: '', updated_at: 't0' });
   return d;
 }
 

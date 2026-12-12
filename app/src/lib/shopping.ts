@@ -15,6 +15,11 @@ export function targetDates(data: Data, week: string): string[] {
 
 export const checkKey = (week: string, ingredientId: string, unit: string) => `${week}|${ingredientId}|${unit}`;
 
+/** 冷凍食品の仮置きをまとめる行の ingredient_id と単位（checks の行もこの key で持つ） */
+export const FROZEN_ID = 'frozen';
+export const FROZEN_NAME = '冷凍食品';
+export const FROZEN_UNIT = '食分';
+
 export interface Source {
   date: string;
   slot: Slot;
@@ -100,10 +105,16 @@ export function buildShopping(data: Data, week: string): ShoppingList {
 
   const acc = new Map<string, { ingredient_id: string; unit: string; sum: number | null; texts: string[]; sources: Source[] }>();
   const noItemDishes: string[] = [];
+  const frozen: Source[] = [];
   for (const date of dates) {
     for (const slot of SLOTS) {
       for (const e of slotEntries(data, date, slot)) {
         if (e.leftover || e.eatout) continue; // 残り物は作った日に買っている。外食は材料なし
+        if (e.frozen) {
+          // 何を買うかは未定。「冷凍食品 n 食分」として 1 行にまとめる
+          frozen.push({ date, slot, dishName: e.note ? `${FROZEN_NAME}（${e.note}）` : FROZEN_NAME, scale: 1, qty: `1 ${FROZEN_UNIT}` });
+          continue;
+        }
         const dish = dishes.get(e.dish_id);
         if (!dish) continue;
         if (!itemsByDish.get(dish.id)?.length && !noItemDishes.includes(dish.name)) noItemDishes.push(dish.name);
@@ -155,6 +166,23 @@ export function buildShopping(data: Data, week: string): ShoppingList {
       checked: isTrue(checks.get(key)?.checked),
       ingredient_id: a.ingredient_id,
       sources: a.sources,
+      haveKey: key,
+      haveRaw: checks.get(key)?.have ?? '',
+    });
+  }
+  if (frozen.length) {
+    const key = checkKey(week, FROZEN_ID, FROZEN_UNIT);
+    raws.push({
+      kind: 'auto',
+      key,
+      name: FROZEN_NAME,
+      section: order.find((s) => s.includes('冷凍')) ?? OTHER_SECTION,
+      sum: frozen.length,
+      texts: [],
+      unit: FROZEN_UNIT,
+      checked: isTrue(checks.get(key)?.checked),
+      ingredient_id: FROZEN_ID,
+      sources: frozen,
       haveKey: key,
       haveRaw: checks.get(key)?.have ?? '',
     });

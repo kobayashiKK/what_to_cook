@@ -22,6 +22,7 @@ export function DishPicker({
   withLeftover = false,
   submitLabel = '追加する',
   onEatout,
+  onFrozen,
 }: {
   title: string;
   onPick: (dishId: string, scale: number, opts: { wishId?: string; leftover: boolean }) => void;
@@ -33,13 +34,15 @@ export function DishPicker({
   submitLabel?: string;
   /** 渡すと「🍴 外食（材料なし）」を選べる。place はどこで食べるか（空でもよい） */
   onEatout?: (place: string) => void;
+  /** 冷凍食品の仮置き（memo は何にするかのメモ） */
+  onFrozen?: (memo: string) => void;
 }) {
   const { data } = useStore();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<Sel>(null);
   const [scale, setScale] = useState(1);
   const [leftover, setLeftover] = useState(false);
-  const [eatout, setEatout] = useState(false);
+  const [mode, setMode] = useState<'eatout' | 'frozen' | null>(null);
   const [place, setPlace] = useState('');
   const t = today();
   const used = useMemo(() => lastUsed(data, t), [data, t]);
@@ -73,24 +76,28 @@ export function DishPicker({
     setQ('');
   }
 
-  if (eatout && onEatout) {
+  const placeholder = mode === 'eatout' ? onEatout : mode === 'frozen' ? onFrozen : undefined;
+  if (mode && placeholder) {
+    const eat = mode === 'eatout';
     return (
       <Sheet title={title} onClose={onClose}>
-        <p className="note">🍴 外食の枠です。材料が無いので買い物リストには入りません。</p>
+        <p className="note">
+          {eat ? '🍴 外食の枠です。材料が無いので買い物リストには入りません。' : '🧊 冷凍食品の枠です。何を買うかは決めなくて大丈夫。買い物リストに「冷凍食品」として入ります。'}
+        </p>
         <input
           className="search"
-          placeholder="どこで食べる？（任意。例：〇〇食堂、実家）"
+          placeholder={eat ? 'どこで食べる？（任意。例：〇〇食堂、実家）' : 'メモ（任意。例：餃子、パスタ）'}
           value={place}
           autoFocus
           onChange={(e) => setPlace(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && onEatout(place)}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && placeholder(place)}
         />
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn block" onClick={() => setEatout(false)}>
+          <button className="btn block" onClick={() => setMode(null)}>
             料理を選ぶ
           </button>
-          <button className="btn primary block" onClick={() => onEatout(place)}>
-            外食にする
+          <button className="btn primary block" onClick={() => placeholder(place)}>
+            {eat ? '外食にする' : '冷凍食品にする'}
           </button>
         </div>
       </Sheet>
@@ -102,8 +109,13 @@ export function DishPicker({
       <input className="search" placeholder="🔍 料理名で探す・新しく作る" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="picklist">
         {onEatout && !kw && (
-          <button className="pick eatoutpick" onClick={() => setEatout(true)}>
+          <button className="pick eatoutpick" onClick={() => setMode('eatout')}>
             <span>🍴 外食にする（材料なし）</span>
+          </button>
+        )}
+        {onFrozen && !kw && (
+          <button className="pick eatoutpick" onClick={() => setMode('frozen')}>
+            <span>🧊 冷凍食品にする（買う物は未定）</span>
           </button>
         )}
         {kw && !exact && (

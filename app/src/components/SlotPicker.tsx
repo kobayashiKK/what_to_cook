@@ -17,6 +17,7 @@ export interface SlotTarget {
 function entryNames(data: Data, entries: SlotEntry[]): string[] {
   return entries.map((e) => {
     if (e.eatout) return `🍴外食${e.note ? `（${e.note}）` : ''}`;
+    if (e.frozen) return `🧊冷凍食品${e.note ? `（${e.note}）` : ''}`;
     const name = data.dishes.find((d) => d.id === e.dish_id)?.name ?? '（削除された料理）';
     return e.leftover ? `🍱${name}` : name;
   });
@@ -63,7 +64,8 @@ export function SlotPicker({
               {SLOTS.map((slot) => {
                 const entries = slotEntries(data, date, slot);
                 const names = entryNames(data, entries);
-                const def = entries.length > 0 && entries[0].isDefault;
+                // いつもの朝食・夕食だけの枠は薄く出す（朝は「いつもの」、晩は料理名）
+                const def = entries.length > 0 && entries.every((e) => e.isDefault);
                 return (
                   <button
                     key={slot}
@@ -72,7 +74,7 @@ export function SlotPicker({
                     onClick={() => setTarget({ date, slot })}
                   >
                     <b>{SLOT_LABEL[slot]}</b>
-                    {names.length > 0 && <small className={def ? 'def' : ''}>{def ? 'いつもの' : names.join('・')}</small>}
+                    {names.length > 0 && <small className={def ? 'def' : ''}>{def && slot === 'breakfast' ? 'いつもの' : names.join('・')}</small>}
                   </button>
                 );
               })}
@@ -83,7 +85,7 @@ export function SlotPicker({
       {target && (
         <p className="note picked">
           {mdw(target.date)}
-          {SLOT_NAME[target.slot]}：{picked.length ? `${entryNames(data, picked).join('、')}${picked[0].isDefault ? '（いつもの朝食）' : ''} が入っています。ここに足します。` : '空いています。'}
+          {SLOT_NAME[target.slot]}：{picked.length ? `${entryNames(data, picked).join('、')}${picked.every((e) => e.isDefault) ? `（いつもの${target.slot === 'dinner' ? '夕食' : '朝食'}）` : ''} が入っています。ここに足します。` : '空いています。'}
         </p>
       )}
       {withScale ? <ScalePicker value={scale} onChange={setScale} /> : <div style={{ height: 12 }} />}

@@ -16,8 +16,8 @@ var SHEETS = {
   ingredients: { key: 'id', cols: ['id', 'name', 'section', 'seasoning', 'unit', 'archived', 'updated_at', 'updated_by'] },
   dishes: { key: 'id', cols: ['id', 'name', 'url', 'memo', 'archived', 'updated_at', 'updated_by'] },
   dish_items: { key: 'id', cols: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'] },
-  // leftover：'TRUE' なら残り物（買い物リストに入れない）／eatout：'TRUE' なら外食（dish_id は空、note に場所）
-  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note'] },
+  // leftover：'TRUE' なら残り物（買い物リストに入れない）／eatout：'TRUE' なら外食（dish_id は空、note に場所）／frozen：'TRUE' なら冷凍食品の仮置き（dish_id は空、note にメモ）
+  meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note', 'frozen'] },
   extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'] },
   // have：家にある分（'ALL'＝全部、数字＝その分）
   checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have'] },
@@ -30,7 +30,7 @@ var SHEETS = {
 var DROPDOWNS = {
   ingredients: { seasoning: ['TRUE', 'FALSE'], archived: ['TRUE', 'FALSE'] },
   dishes: { archived: ['TRUE', 'FALSE'] },
-  meals: { slot: ['breakfast', 'lunch', 'dinner'], leftover: ['TRUE', 'FALSE'], eatout: ['TRUE', 'FALSE'] },
+  meals: { slot: ['breakfast', 'lunch', 'dinner'], leftover: ['TRUE', 'FALSE'], eatout: ['TRUE', 'FALSE'], frozen: ['TRUE', 'FALSE'] },
   extras: { checked: ['TRUE', 'FALSE'] },
   checks: { checked: ['TRUE', 'FALSE'] },
 };

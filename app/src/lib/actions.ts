@@ -1,7 +1,7 @@
 // 画面から呼ぶ編集操作。どれも store の「未保存の変更」に積むだけで、保存は別。
 
 import { newId } from './ids';
-import { customKey, formatBreakfastDefault, isBreakfastCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
+import { customKey, dinnerDefault, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
@@ -22,9 +22,27 @@ function materializeBreakfast(date: string): Meal[] {
   return rows;
 }
 
-/** 枠の i 番目の献立の行（いつもの朝食なら書き出してから） */
+/**
+ * いつもの夕食（ごはん）のままの日を「手で変えた日」にする。
+ * いつもの夕食を meals の行として先頭に書き出し、枠の行を表示の順で返す。
+ */
+function materializeDinner(date: string): Meal[] {
+  const entries = slotEntries(data(), date, 'dinner');
+  if (isDinnerCustom(data(), date)) return entries.map((e) => e.meal!);
+  const rows = entries.map((e, i): Meal => {
+    const sort = String(i + 1);
+    if (e.meal) return e.meal.sort === sort ? e.meal : { ...e.meal, sort };
+    return { id: newId('mel'), date, slot: 'dinner', dish_id: e.dish_id, scale: e.scale === 1 ? '' : String(e.scale), sort };
+  });
+  rows.forEach((r, i) => (r !== entries[i].meal ? upsert('meals', r) : undefined));
+  setSetting(customKey(date, 'dinner'), 'TRUE');
+  return rows;
+}
+
+/** 枠の i 番目の献立の行（いつもの朝食・夕食なら書き出してから） */
 function mealAt(date: string, slot: Slot, index: number): Meal | undefined {
   if (slot === 'breakfast') return materializeBreakfast(date)[index];
+  if (slot === 'dinner' && slotEntries(data(), date, slot)[index]?.isDefault) return materializeDinner(date)[index];
   return slotEntries(data(), date, slot)[index]?.meal;
 }
 
@@ -74,7 +92,7 @@ export function shiftDinners(date: string) {
       const w = data().wishes.find((x) => x.meal_id === m.id);
       remove('meals', m.id);
       if (w) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
-      else if (m.leftover !== 'TRUE' && m.eatout !== 'TRUE') upsert('wishes', { id: newId('wsh'), dish_id: m.dish_id, memo: '', meal_id: '', planned_date: '' });
+      else if (m.dish_id && m.leftover !== 'TRUE' && m.eatout !== 'TRUE' && m.frozen !== 'TRUE') upsert('wishes', { id: newId('wsh'), dish_id: m.dish_id, memo: '', meal_id: '', planned_date: '' });
     }
     // 後ろの日から動かす（動かした先が次の移動元と混ざらないように、計画どおりに id で動かす）
     for (const mv of [...plan.moves].reverse()) {
@@ -112,24 +130,32 @@ export function unplanWish(w: Wish) {
   });
 }
 
-/** 外食の枠を置く（料理なし。place はどこで食べるか） */
-export function addEatout(date: string, slot: Slot, place: string): string {
+/** 料理の無い枠（外食・冷凍食品）を置く。note は外食ならどこで食べるか、冷凍食品なら何にするかのメモ */
+function addPlaceholder(date: string, slot: Slot, kind: 'eatout' | 'frozen', note: string): string {
   const id = newId('mel');
   batch(() => {
     if (slot === 'breakfast') materializeBreakfast(date);
     const cur = slotEntries(data(), date, slot);
     const maxSort = cur.reduce((m, e) => Math.max(m, Number(e.meal?.sort || 0)), 0);
-    upsert('meals', { id, date, slot, dish_id: '', scale: '', sort: String(maxSort + 1), eatout: 'TRUE', note: place.trim() });
+    upsert('meals', { id, date, slot, dish_id: '', scale: '', sort: String(maxSort + 1), [kind]: 'TRUE', note: note.trim() });
   });
   return id;
 }
 
-export function setEatoutPlace(date: string, slot: Slot, index: number, place: string) {
+/** 外食の枠を置く（料理なし。place はどこで食べるか） */
+export const addEatout = (date: string, slot: Slot, place: string) => addPlaceholder(date, slot, 'eatout', place);
+
+/** 冷凍食品の枠を仮に置く（何を買うかは未定。買い物リストに「冷凍食品」として入る） */
+export const addFrozen = (date: string, slot: Slot, memo: string) => addPlaceholder(date, slot, 'frozen', memo);
+
+/** 外食の場所・冷凍食品のメモを変える */
+export function setMealNote(date: string, slot: Slot, index: number, note: string) {
   batch(() => {
     const m = mealAt(date, slot, index);
-    if (m) upsert('meals', { ...m, note: place.trim() });
+    if (m) upsert('meals', { ...m, note: note.trim() });
   });
 }
+export const setEatoutPlace = setMealNote;
 
 /** 残り物にする／作る料理に戻す */
 export function setMealLeftover(date: string, slot: Slot, index: number, leftover: boolean) {
@@ -158,8 +184,26 @@ export function restoreBreakfast(date: string) {
   });
 }
 
+/** いつもの夕食（ごはん）を戻す：その日に書き出したいつもの夕食の行を消し、手で変えた印を外す */
+export function restoreDinner(date: string) {
+  batch(() => {
+    const def = new Set(dinnerDefault(data()).map((b) => b.dish_id));
+    for (const e of slotEntries(data(), date, 'dinner')) {
+      if (!e.meal || e.leftover || !def.has(e.dish_id)) continue;
+      remove('meals', e.meal.id);
+      for (const w of data().wishes.filter((x) => x.meal_id === e.meal!.id)) upsert('wishes', { ...w, meal_id: '', planned_date: '' });
+    }
+    setSetting(customKey(date, 'dinner'), null);
+  });
+}
+
 export function setBreakfastDefault(items: BreakfastItem[]) {
   setSetting('breakfast_default', formatBreakfastDefault(items));
+}
+
+/** いつもの夕食を変える（空にすると '' を保存して、ごはんも入れない） */
+export function setDinnerDefault(items: BreakfastItem[]) {
+  setSetting('dinner_default', formatBreakfastDefault(items));
 }
 
 export function setNextSat(week: string, on: boolean) {
