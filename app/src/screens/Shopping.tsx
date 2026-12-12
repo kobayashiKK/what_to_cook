@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addExtra, moveToNextWeek, removeExtra, setHave, undoMoveToNextWeek, setNextSat, toggleLine, updateExtra } from '../lib/actions';
+import { addExtra, moveToNextWeek, removeExtra, setHave, stopCarry, undoMoveToNextWeek, setNextSat, toggleLine, updateExtra } from '../lib/actions';
 import { addDays, md, mdw, weekdayLabel } from '../lib/dates';
-import { includesNextSat, sections } from '../lib/model';
-import { buildShopping, type Group, type Line } from '../lib/shopping';
+import { includesNextSat, optionalSections, sections } from '../lib/model';
+import { buildShopping, CARRY_WEEKS, type Group, type Line } from '../lib/shopping';
 import { parseQty } from '../lib/qty';
-import { refreshSheets, useStore } from '../lib/store';
+import { ensureRange, refreshSheets, useStore } from '../lib/store';
 import { OTHER_SECTION, SLOT_NAME, type Extra } from '../lib/types';
 
 const POLL_MS = 30000;
@@ -21,6 +21,12 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
   const openLine = open ? [...list.groups.flatMap((g) => g.lines), ...list.movedLines, ...list.haveLines].find((l) => l.key === open.key) ?? { ...open, have: '', haveQty: '', qty: open.fullQty, moved: '' } : null;
   const nextSat = includesNextSat(data, week);
   const prevNextSat = includesNextSat(data, addDays(week, -7));
+
+  // 数えない売り場の物を引き継ぐために、前の週の分まで読んでおく（§5.17）
+  useEffect(() => {
+    void ensureRange(addDays(week, -7 * CARRY_WEEKS), addDays(week, 6));
+  }, [week]);
+  const optional = optionalSections(data);
 
   // 買い物中は、もう 1 人のチェックを 30 秒ごとに反映する
   useEffect(() => {
@@ -134,6 +140,8 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
           nextWeek={addDays(week, 7)}
           onMove={() => moveToNextWeek(week, openLine)}
           onUndoMove={() => undoMoveToNextWeek(openLine)}
+          optional={optional.includes(openLine.section)}
+          onStop={() => stopCarry(week, openLine)}
           onEdit={openLine.kind === 'extra' ? () => (setOpen(null), setEditing(openLine.extra!)) : openLine.kind === 'regular' ? () => (setOpen(null), openSettings()) : undefined}
         />
       )}
@@ -152,6 +160,12 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
   );
 }
 
+/** 引き継いだ週の数：'先週から'、'3 週前から' */
+function carriedLabel(from: string, week: string): string {
+  const n = Math.round((Date.parse(week) - Date.parse(from)) / (7 * 86400000));
+  return n <= 1 ? '先週から' : `${n} 週前から`;
+}
+
 function GroupView({ g, week, onOpen }: { g: Group; week: string; onOpen: (l: Line) => void }) {
   return (
     <>
@@ -162,7 +176,14 @@ function GroupView({ g, week, onOpen }: { g: Group; week: string; onOpen: (l: Li
             <button className="box" aria-label={`${l.name}をチェック`} onClick={() => toggleLine(week, l)} />
             <span className="nm" onClick={() => onOpen(l)}>
               {l.name}
-              {l.kind === 'extra' && (l.extra?.from_week ? <span className="hand carried">先週から</span> : <span className="hand">手</span>)}
+              {l.kind === 'extra' &&
+                (l.carried ? (
+                  <span className="hand carried">{carriedLabel(l.carried, week)}</span>
+                ) : l.extra?.from_week ? (
+                  <span className="hand carried">先週から</span>
+                ) : (
+                  <span className="hand">手</span>
+                ))}
               {l.kind === 'regular' && <span className="hand weekly">毎週</span>}
             </span>
             <span className="qty" onClick={() => onOpen(l)}>
@@ -185,6 +206,8 @@ function LineSheet({
   nextWeek,
   onMove,
   onUndoMove,
+  optional,
+  onStop,
 }: {
   line: Line;
   onClose: () => void;
@@ -193,6 +216,9 @@ function LineSheet({
   nextWeek: string;
   onMove: () => void;
   onUndoMove: () => void;
+  /** 数えない売り場の物（チェックしなければ自動で次の週へ引き継ぐので、「買えなかった」は出さない） */
+  optional: boolean;
+  onStop: () => void;
 }) {
   const partial = line.have !== '' && line.have !== 'ALL' ? line.have : '';
   const [n, setN] = useState(partial);
@@ -200,7 +226,13 @@ function LineSheet({
   return (
     <Sheet title={line.name} onClose={onClose}>
       <p className="note">
-        {line.kind === 'auto' ? '献立で使う分' : line.kind === 'regular' ? '毎週買う分' : line.extra?.from_week ? `${mdw(line.extra.from_week)}の週に買えなかった分` : '手で追加した分'}：{line.fullQty || '（分量なし）'}
+        {line.kind === 'auto' ? '献立で使う分' : line.kind === 'regular' ? '毎週買う分' : line.carried ? `${mdw(line.carried)}の週から引き継いだ分` : line.extra?.from_week ? `${mdw(line.extra.from_week)}の週に買えなかった分` : '手で追加した分'}：{line.fullQty || '（分量なし）'}
+        {optional && !line.moved && (
+          <>
+            <br />
+            ↪︎ 残りに数えない売り場の物なので、チェックしなければ次の週へ自動で引き継ぎます（{CARRY_WEEKS} 週まで）。
+          </>
+        )}
         {line.moved && (
           <>
             <br />
@@ -246,11 +278,13 @@ function LineSheet({
           <button onClick={() => (onUndoMove(), onClose())}>次の週へ回したのを取り消す（今週買う）</button>
         ) : (
           line.have !== 'ALL' &&
-          !line.checked && <button onClick={() => (onMove(), onClose())}>🛒 買えなかった（{mdw(nextWeek)}の週へ回す）</button>
+          !line.checked &&
+          !optional && <button onClick={() => (onMove(), onClose())}>🛒 買えなかった（{mdw(nextWeek)}の週へ回す）</button>
         )}
         {!line.moved && line.have !== 'ALL' && <button onClick={() => (onHave('ALL'), onClose())}>🏠 全部家にある（今週は買わない）</button>}
         {!line.moved && line.have !== '' && <button onClick={() => (onHave(''), onClose())}>家にある分を取り消す（全部買う）</button>}
-        {onEdit && <button onClick={onEdit}>{line.kind === 'extra' ? '手で追加した物を編集する' : '毎週買う物を編集する（設定）'}</button>}
+        {line.carried && !line.checked && <button onClick={() => (onStop(), onClose())}>もう探さない（この週から出さない）</button>}
+        {onEdit && <button onClick={onEdit}>{line.kind === 'extra' ? (line.carried ? '手で追加した物を編集する（引き継いでいる週にも反映）' : '手で追加した物を編集する') : '毎週買う物を編集する（設定）'}</button>}
       </div>
       <button className="btn block" style={{ marginTop: 12 }} onClick={onClose}>
         閉じる

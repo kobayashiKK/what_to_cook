@@ -3,7 +3,7 @@
 import { addDays, weekDates } from './dates';
 import { includesNextSat, optionalSections, regulars, sections, slotEntries } from './model';
 import { formatQty, parseQty } from './qty';
-import { isTrue, OTHER_SECTION, SLOTS, type Data, type Extra, type Slot } from './types';
+import { isTrue, OTHER_SECTION, SLOTS, type Check, type Data, type Extra, type Slot } from './types';
 
 /** 週のリストの対象日（§5.3） */
 export function targetDates(data: Data, week: string): string[] {
@@ -19,6 +19,11 @@ export const checkKey = (week: string, ingredientId: string, unit: string) => `$
 export const FROZEN_ID = 'frozen';
 export const FROZEN_NAME = '冷凍食品';
 export const FROZEN_UNIT = '食分';
+
+/** 数えない売り場の手で追加した物を、チェックなしで何週まで引き継ぐか（§5.17） */
+export const CARRY_WEEKS = 8;
+/** checks.moved にこの値があれば、引き継いだ物を「もう探さない」（その週から出さない） */
+export const STOP = 'STOP';
 
 export interface Source {
   date: string;
@@ -53,6 +58,8 @@ export interface Line {
   moved: string;
   /** 次の週へ回すときの分量と単位（買う側の分。家にある分は引いたあと） */
   carry: { qty: string; unit: string };
+  /** 数えない売り場の物を前の週から自動で引き継いでいるなら、もとの週（§5.17）。チェックなどは checks の haveKey の行 */
+  carried?: string;
 }
 
 export interface Group {
@@ -106,7 +113,9 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     arr.push(it);
     itemsByDish.set(it.dish_id, arr);
   }
+  const allChecks = new Map(data.checks.map((c) => [c.key, c]));
   const checks = new Map(data.checks.filter((c) => c.week === week).map((c) => [c.key, c]));
+  const optional = new Set(optionalSections(data));
   const order = sections(data);
 
   const acc = new Map<string, { ingredient_id: string; unit: string; sum: number | null; texts: string[]; sources: Source[] }>();
@@ -213,6 +222,28 @@ export function buildShopping(data: Data, week: string): ShoppingList {
       haveRaw: checks.get(haveKey)?.have ?? '',
     });
   }
+  // 数えない売り場の手で追加した物は、チェックするまで次の週へ自動で引き継ぐ（§5.17）
+  for (const x of carriedExtras(data, week, optional, allChecks)) {
+    const n = parseQty(x.qty);
+    const t = x.qty.trim();
+    const haveKey = checkKey(week, x.id, '');
+    raws.push({
+      kind: 'extra',
+      key: `${x.id}@${week}`,
+      name: x.name,
+      section: x.section,
+      sum: n,
+      texts: n == null && t ? [t + (x.unit ? ` ${x.unit}` : '')] : [],
+      unit: x.unit,
+      checked: isTrue(checks.get(haveKey)?.checked),
+      ingredient_id: x.ingredient_id,
+      sources: [],
+      extra: x,
+      carried: x.week,
+      haveKey,
+      haveRaw: checks.get(haveKey)?.have ?? '',
+    });
+  }
   // 毎週買う物（チェックは checks に「週|毎週買う物の id|」で持つ。古い 'SKIP' は「全部家にある」と読む）
   for (const r of regulars(data)) {
     const key = checkKey(week, r.id, '');
@@ -243,6 +274,7 @@ export function buildShopping(data: Data, week: string): ShoppingList {
   for (const { sum, texts, haveRaw, ...r } of raws) {
     const fullQty = qtyText(sum, texts, r.unit);
     const moved = checks.get(r.haveKey)?.moved ?? '';
+    if (moved === STOP) continue; // 引き継いだ物を「もう探さない」にした
     const base: Line = { ...r, qty: fullQty, fullQty, countable: sum != null, have: '', haveQty: '', moved: '', carry: carryOf(sum, texts, r.unit, fullQty) };
     const n = haveRaw === 'ALL' ? null : parseQty(haveRaw);
     let buy: Line | null = null;
@@ -261,7 +293,6 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     else if (buy) lines.push(buy);
   }
 
-  const optional = new Set(optionalSections(data));
   // 数えない売り場は、設定の並びに関係なく下にまとめる
   const groupOrder = [...order, OTHER_SECTION];
   const sorted = [...groupOrder.filter((s) => !optional.has(s)), ...groupOrder.filter((s) => optional.has(s))];
@@ -285,4 +316,19 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     remaining: active.filter((l) => !l.checked).length,
     noItemDishes,
   };
+}
+
+/**
+ * 前の週から引き継ぐ、数えない売り場の手で追加した物（§5.17）。
+ * もとの週から week の前の週まで、どの週でもチェック・全部家にある・次の週へ回した・もう探さない、になっていない物。
+ * もとの週が CARRY_WEEKS 週より前の物は出さない。
+ */
+function carriedExtras(data: Data, week: string, optional: Set<string>, allChecks: Map<string, Check>): Extra[] {
+  const oldest = addDays(week, -7 * CARRY_WEEKS);
+  const ended = (c: Check | undefined) => !!c && (isTrue(c.checked) || c.have === 'ALL' || !!c.moved);
+  return data.extras.filter((x) => {
+    if (x.week >= week || x.week < oldest || !optional.has(x.section) || isTrue(x.checked)) return false;
+    for (let v = x.week; v < week; v = addDays(v, 7)) if (ended(allChecks.get(checkKey(v, x.id, '')))) return false;
+    return true;
+  });
 }

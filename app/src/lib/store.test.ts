@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -545,6 +545,58 @@ describe('買えなかった（次の週へ回す）', () => {
     moveToNextWeek(W, find(W, 'おしりふき'));
     expect(shop(W).movedLines.map((l) => l.name)).toEqual(['おしりふき']);
     expect(find(NW, 'おしりふき').qty).toBe('2 個');
+  });
+});
+
+describe('数えない売り場の物は自動で次の週へ引き継ぐ', () => {
+  const W = '2026-12-12';
+  const shop = (w: string) => buildShopping(store.getState().data, w);
+  const all = (w: string) => shop(w).groups.flatMap((g) => g.lines);
+  const names = (w: string) => all(w).map((l) => `${l.name}${l.carried ? `(${l.carried})` : ''}`);
+  beforeEach(() => {
+    store.upsert('settings', { key: 'breakfast_default', value: '' });
+    setSections(['野菜', 'あったら買いたインパラ'], ['あったら買いたインパラ']);
+    addExtra(W, { name: 'いいチーズ', qty: '1', unit: '個', section: 'あったら買いたインパラ', ingredient_id: '' });
+    addExtra(W, { name: 'にんじん', qty: '', unit: '', section: '野菜', ingredient_id: '' });
+  });
+
+  it('チェックなしで残ると次の週・その次の週にも出る（数える売り場の物は引き継がない）。品数には数えない', () => {
+    expect(names('2026-12-19')).toEqual([`いいチーズ(${W})`]);
+    expect(names('2026-12-26')).toEqual([`いいチーズ(${W})`]);
+    expect(shop('2026-12-19').total).toBe(0);
+    // 前の週には出さない
+    expect(names('2026-12-05')).toEqual([]);
+  });
+
+  it('もとの週でチェックしたら引き継がない', () => {
+    toggleLine(W, all(W).find((l) => l.name === 'いいチーズ')!);
+    expect(names('2026-12-19')).toEqual([]);
+  });
+
+  it('引き継いだ週でチェックすると、その週はチェック済みで、もとの行は変えず、次の週からは出ない', () => {
+    toggleLine('2026-12-19', all('2026-12-19')[0]);
+    expect(all('2026-12-19')[0].checked).toBe(true);
+    expect(all(W).find((l) => l.name === 'いいチーズ')!.checked).toBe(false);
+    expect(names('2026-12-26')).toEqual([]);
+    toggleLine('2026-12-19', all('2026-12-19')[0]); // 外すとまた引き継ぐ
+    expect(names('2026-12-26')).toEqual([`いいチーズ(${W})`]);
+  });
+
+  it('全部家にある・もう探さないにすると次の週から出ない。もう探さないはその週からも消える', () => {
+    setHave('2026-12-19', all('2026-12-19')[0], 'ALL');
+    expect(names('2026-12-26')).toEqual([]);
+    setHave('2026-12-19', shop('2026-12-19').haveLines[0], '');
+    stopCarry('2026-12-26', all('2026-12-26')[0]);
+    expect(names('2026-12-26')).toEqual([]);
+    expect(names('2027-01-02')).toEqual([]);
+    expect(names('2026-12-19')).toEqual([`いいチーズ(${W})`]);
+  });
+
+  it('8 週を過ぎたら出さない。もとの行を消したら全部の週から消える', () => {
+    expect(names('2027-02-06')).toEqual([`いいチーズ(${W})`]); // 8 週後
+    expect(names('2027-02-13')).toEqual([]);
+    removeExtra(all(W).find((l) => l.name === 'いいチーズ')!.extra!.id);
+    expect(names('2026-12-19')).toEqual([]);
   });
 });
 

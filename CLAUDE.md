@@ -15,6 +15,7 @@
 - いつもの夕食：`dinner_default`（無ければ「ごはん」）。朝と違い置いた料理の前に足す。外すと `dinner_custom:日付` で書き出す（`model.ts` の `slotEntries`、`actions.ts` の `materializeDinner`）。テストの fixture は空にしてある。
 - 冷凍食品の仮置き：`meals.frozen = 'TRUE'`、`dish_id` は空、メモは `note`。買い物リストでは `FROZEN_ID` の 1 行（「冷凍食品 n 食分」）。
 - 買えなかった物：`moveToNextWeek` が次の週の `extras`（`from_week` 付き）を作り、今週の checks 行（`haveKey`）の `moved` にその id。`shopping.ts` が `movedLines` に分け、品数に数えない。
+- 数えない売り場の手で追加した物：チェックなしなら次の週以降にも出す（`shopping.ts` の `carriedExtras`、`CARRY_WEEKS` 週まで）。行は書かず表示で計算。引き継いだ週のチェック等は `週|extra.id|` の checks 行、「もう探さない」は `moved = 'STOP'`。
 - 家にある分：`checks.have`（`'ALL'` か数字）。`shopping.ts` が買う側と `haveLines` に分ける。手で追加した物は `週|extra.id|` の checks 行。古い `checked = 'SKIP'` は全部家にあると読む。
 - `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
 

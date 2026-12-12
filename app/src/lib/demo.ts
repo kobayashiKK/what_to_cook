@@ -84,7 +84,8 @@ function seed(): Data {
     });
   }
   const set = (key: string, value: string) => d.settings.push({ key, value, updated_at: now, updated_by: by });
-  set('sections', '果物,パン,野菜,豆腐,魚,日用品,乾物・缶詰,肉,乳製品,卵,冷凍,菓子,米');
+  set('sections', '果物,パン,野菜,豆腐,魚,日用品,乾物・缶詰,肉,乳製品,卵,冷凍,菓子,米,あったら買いたい');
+  set('optional_sections', 'あったら買いたい');
   set('breakfast_default', `${dishId.get('ごはん')}:1,${dishId.get('目玉焼き')}:1`);
   set(
     'regulars',
@@ -110,6 +111,8 @@ function seed(): Data {
   d.meals[d.meals.length - 1].leftover = 'TRUE';
   d.meals.push({ id: newId('mel'), date: addDays(w, 4), slot: 'dinner', dish_id: '', scale: '', sort: '1', eatout: 'TRUE', note: '駅前の定食屋', updated_at: now, updated_by: by });
   d.meals.push({ id: newId('mel'), date: addDays(w, 3), slot: 'dinner', dish_id: '', scale: '', sort: '1', frozen: 'TRUE', note: '餃子', updated_at: now, updated_by: by });
+  // 先週の「あったら買いたい」で買えなかった物（今週に自動で引き継がれる）
+  d.extras.push({ id: newId('ext'), week: addDays(w, -7), name: 'いいチーズ', qty: '', unit: '', section: 'あったら買いたい', ingredient_id: '', checked: 'FALSE', updated_at: now, updated_by: by });
   const wish = (dish: string, memo = '', mealDate = '', mealId = '') =>
     d.wishes.push({ id: newId('wsh'), dish_id: dishId.get(dish)!, memo, meal_id: mealId, planned_date: mealDate, updated_at: now, updated_by: by });
   wish('麻婆豆腐', '辛さ控えめで');

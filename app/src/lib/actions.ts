@@ -3,7 +3,7 @@
 import { addDays } from './dates';
 import { newId } from './ids';
 import { customKey, dinnerDefault, sameDish, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
-import { checkKey, type Line } from './shopping';
+import { checkKey, STOP, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
 
@@ -225,7 +225,11 @@ export function setSections(list: string[], optional?: string[]) {
 
 export function toggleLine(week: string, line: Line) {
   const checked = line.checked ? 'FALSE' : 'TRUE';
-  if (line.kind === 'extra' && line.extra) {
+  if (line.carried && line.extra) {
+    // 引き継いだ物のチェックは、その週の checks の行に持つ（もとの手で追加の行は変えない）
+    const cur = data().checks.find((c) => c.key === line.haveKey);
+    upsert('checks', { ...cur, key: line.haveKey, week, ingredient_id: line.extra.id, unit: '', checked });
+  } else if (line.kind === 'extra' && line.extra) {
     upsert('extras', { ...line.extra, checked });
   } else {
     const cur = data().checks.find((c) => c.key === line.key);
@@ -279,6 +283,12 @@ export function undoMoveToNextWeek(line: Line) {
     const cur = data().checks.find((c) => c.key === line.haveKey);
     if (cur) upsert('checks', { ...cur, moved: '' });
   });
+}
+
+/** 引き継いだ物を「もう探さない」：その週から出さず、次の週へも引き継がない（§5.17） */
+export function stopCarry(week: string, line: Line) {
+  const cur = data().checks.find((c) => c.key === line.haveKey);
+  upsert('checks', { ...cur, key: line.haveKey, week, ingredient_id: line.extra?.id ?? line.ingredient_id, unit: '', checked: cur?.checked ?? 'FALSE', moved: STOP });
 }
 
 export function setRegulars(list: Regular[]) {
