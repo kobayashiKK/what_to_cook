@@ -55,6 +55,8 @@ export interface Extra extends Meta {
   section: string;
   ingredient_id: string;
   checked: string;
+  /** 前の週に「買えなかった」で回してきた物なら、その週（土曜の日付） */
+  from_week?: string;
 }
 
 export interface Check extends Meta {
@@ -65,6 +67,8 @@ export interface Check extends Meta {
   checked: string;
   /** 家にある分（§5.13）。'ALL'＝全部ある、数字＝その分だけある、空＝なし */
   have?: string;
+  /** 「買えなかった（次の週へ）」で回した先：次の週に作った手で追加の行の id */
+  moved?: string;
 }
 
 export interface Setting extends Meta {
@@ -122,8 +126,8 @@ export const COLUMNS: Record<SheetName, string[]> = {
   dishes: ['id', 'name', 'url', 'memo', 'archived', 'updated_at', 'updated_by'],
   dish_items: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'],
   meals: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note', 'frozen'],
-  extras: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'],
-  checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have'],
+  extras: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by', 'from_week'],
+  checks: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have', 'moved'],
   settings: ['key', 'value', 'updated_at', 'updated_by'],
   wishes: ['id', 'dish_id', 'memo', 'meal_id', 'planned_date', 'updated_at', 'updated_by'],
 };

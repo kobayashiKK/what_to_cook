@@ -63,7 +63,12 @@ export function describePending(p: Pending, data: Data, server: Data): string {
           (row.ingredient_id === FROZEN_ID ? FROZEN_NAME : undefined) ??
           '';
         const prev = server.checks.find((c) => c.key === p.key);
-        what = row.have !== undefined && row.have !== (prev?.have ?? '') ? `家にある：${name}` : name;
+        what =
+          row.moved !== undefined && row.moved !== (prev?.moved ?? '')
+            ? `${row.moved ? '次の週へ回す' : '次の週へ回したのを取り消す'}：${name}`
+            : row.have !== undefined && row.have !== (prev?.have ?? '')
+              ? `家にある：${name}`
+              : name;
       }
       break;
   }

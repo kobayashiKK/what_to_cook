@@ -207,3 +207,10 @@ textarea.input { min-height: 60px; resize: vertical; }
 .recipe .memo { white-space: pre-wrap; font-size: 14px; margin: 2px 0 6px; line-height: 1.6; }
 .recipe .btn { margin-top: 6px; text-align: center; text-decoration: none; color: var(--accent); font-weight: 700; box-sizing: border-box; }
 .recipe-empty { margin: 6px 0; }
+
+/* 買い物：買えなかった（次の週へ回した） */
+.divider.moved { color: #24577f; }
+.item.moved { opacity: .8; }
+.item.moved .nm { color: var(--sub); }
+.box.movedbox { border: none; background: none; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.hand.carried { background: #fdeee4; color: #8a4b22; }

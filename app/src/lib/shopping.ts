@@ -49,6 +49,10 @@ export interface Line {
   haveQty: string;
   /** 家にある分を持つ checks の行の key */
   haveKey: string;
+  /** 「買えなかった（次の週へ）」で回した先の、次の週の手で追加の行の id。回していなければ '' */
+  moved: string;
+  /** 次の週へ回すときの分量と単位（買う側の分。家にある分は引いたあと） */
+  carry: { qty: string; unit: string };
 }
 
 export interface Group {
@@ -64,6 +68,8 @@ export interface ShoppingList {
   groups: Group[];
   /** 今週は買う必要がない（家にある）物。売り場の順 */
   haveLines: Line[];
+  /** 買えなかったので次の週へ回した物。売り場の順。残り・全体の品数に数えない */
+  movedLines: Line[];
   total: number;
   remaining: number;
   /** 対象期間に置かれているのに材料が 1 つも無い料理の名前（材料の登録漏れに気づけるように） */
@@ -88,7 +94,7 @@ function itemQty(raw: string, scale: number): { n: number | null; text: string |
 /** 並び順：未チェック → チェック済み */
 const rank = (l: Line) => (l.checked ? 1 : 0);
 
-type RawLine = Omit<Line, 'qty' | 'fullQty' | 'countable' | 'have' | 'haveQty'> & { sum: number | null; texts: string[]; haveRaw: string };
+type RawLine = Omit<Line, 'qty' | 'fullQty' | 'countable' | 'have' | 'haveQty' | 'moved' | 'carry'> & { sum: number | null; texts: string[]; haveRaw: string };
 
 export function buildShopping(data: Data, week: string): ShoppingList {
   const dates = targetDates(data, week);
@@ -229,22 +235,30 @@ export function buildShopping(data: Data, week: string): ShoppingList {
     });
   }
 
-  // 家にある分を分ける（§5.13）
+  // 家にある分を分ける（§5.13）。買えなかった物は次の週へ回した枠へ（§5.16）
   const lines: Line[] = [];
   const haveLines: Line[] = [];
+  const movedLines: Line[] = [];
+  const carryOf = (n: number | null, texts: string[], unit: string, qty: string) => (n != null && !texts.length ? { qty: formatQty(n), unit } : { qty, unit: '' });
   for (const { sum, texts, haveRaw, ...r } of raws) {
     const fullQty = qtyText(sum, texts, r.unit);
-    const base: Line = { ...r, qty: fullQty, fullQty, countable: sum != null, have: '', haveQty: '' };
+    const moved = checks.get(r.haveKey)?.moved ?? '';
+    const base: Line = { ...r, qty: fullQty, fullQty, countable: sum != null, have: '', haveQty: '', moved: '', carry: carryOf(sum, texts, r.unit, fullQty) };
     const n = haveRaw === 'ALL' ? null : parseQty(haveRaw);
+    let buy: Line | null = null;
     if (haveRaw === 'ALL' || (n != null && n > 0 && sum != null && n >= sum && !texts.length)) {
       haveLines.push({ ...base, have: 'ALL', haveQty: fullQty });
     } else if (n != null && n > 0 && sum != null) {
       const haveQty = qtyText(Math.min(n, sum), [], r.unit);
-      lines.push({ ...base, qty: qtyText(n >= sum ? null : sum - n, texts, r.unit), have: haveRaw, haveQty });
+      const rest = n >= sum ? null : sum - n;
+      const qty = qtyText(rest, texts, r.unit);
+      buy = { ...base, qty, have: haveRaw, haveQty, carry: carryOf(rest, texts, r.unit, qty) };
       haveLines.push({ ...base, qty: haveQty, have: haveRaw, haveQty });
     } else {
-      lines.push(base);
+      buy = base;
     }
+    if (buy && moved) movedLines.push({ ...buy, moved });
+    else if (buy) lines.push(buy);
   }
 
   const optional = new Set(optionalSections(data));
@@ -261,10 +275,12 @@ export function buildShopping(data: Data, week: string): ShoppingList {
   const active = lines.filter((l) => !optional.has(l.section));
   const secRank = (l: Line) => groupOrder.indexOf(l.section);
   haveLines.sort((a, b) => secRank(a) - secRank(b) || a.name.localeCompare(b.name, 'ja'));
+  movedLines.sort((a, b) => secRank(a) - secRank(b) || a.name.localeCompare(b.name, 'ja'));
   return {
     dates,
     groups,
     haveLines,
+    movedLines,
     total: active.length,
     remaining: active.filter((l) => !l.checked).length,
     noItemDishes,

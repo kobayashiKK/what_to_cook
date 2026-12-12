@@ -18,9 +18,9 @@ var SHEETS = {
   dish_items: { key: 'id', cols: ['id', 'dish_id', 'ingredient_id', 'qty', 'unit', 'sort', 'updated_at', 'updated_by'] },
   // leftover：'TRUE' なら残り物（買い物リストに入れない）／eatout：'TRUE' なら外食（dish_id は空、note に場所）／frozen：'TRUE' なら冷凍食品の仮置き（dish_id は空、note にメモ）
   meals: { key: 'id', dateCol: 'date', cols: ['id', 'date', 'slot', 'dish_id', 'scale', 'sort', 'updated_at', 'updated_by', 'leftover', 'eatout', 'note', 'frozen'] },
-  extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by'] },
+  extras: { key: 'id', dateCol: 'week', cols: ['id', 'week', 'name', 'qty', 'unit', 'section', 'ingredient_id', 'checked', 'updated_at', 'updated_by', 'from_week'] },
   // have：家にある分（'ALL'＝全部、数字＝その分）
-  checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have'] },
+  checks: { key: 'key', dateCol: 'week', cols: ['key', 'week', 'ingredient_id', 'unit', 'checked', 'updated_at', 'updated_by', 'have', 'moved'] },
   settings: { key: 'key', cols: ['key', 'value', 'updated_at', 'updated_by'] },
   // 食べたいもの。献立に割り振ると meal_id と planned_date が入る
   wishes: { key: 'id', cols: ['id', 'dish_id', 'memo', 'meal_id', 'planned_date', 'updated_at', 'updated_by'] },

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -494,6 +494,57 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('買えなかった（次の週へ回す）', () => {
+  const W = '2026-12-12';
+  const NW = '2026-12-19';
+  const shop = (w: string) => buildShopping(store.getState().data, w);
+  const find = (w: string, name: string) => shop(w).groups.flatMap((g) => g.lines).find((l) => l.name === name)!;
+  beforeEach(() => {
+    store.upsert('settings', { key: 'breakfast_default', value: '' });
+    addMeal('2026-12-14', 'dinner', 'd_oyako', 1); // 鶏 300 g・玉ねぎ 1/2・卵 3・三つ葉 少々
+  });
+
+  it('回すと今週は「次の週へ回した」に移って品数に数えず、次の週に「先週から」の手で追加の行ができる', () => {
+    const before = shop(W);
+    moveToNextWeek(W, find(W, '鶏もも肉'));
+    const now = shop(W);
+    expect(now.movedLines.map((l) => `${l.name} ${l.qty}`)).toEqual(['鶏もも肉 300 g']);
+    expect(now.groups.flatMap((g) => g.lines).some((l) => l.name === '鶏もも肉')).toBe(false);
+    expect(now.total).toBe(before.total - 1);
+    expect(now.remaining).toBe(before.remaining - 1);
+    const next = find(NW, '鶏もも肉');
+    expect([next.kind, next.qty, next.section, next.extra?.from_week, next.extra?.ingredient_id]).toEqual(['extra', '300 g', '肉', W, 'i_chicken']);
+  });
+
+  it('家にある分を引いた残りだけを回す。文字の分量はそのまま', () => {
+    setHave(W, find(W, '卵'), '1');
+    moveToNextWeek(W, find(W, '卵'));
+    moveToNextWeek(W, find(W, '三つ葉'));
+    expect(shop(W).haveLines.map((l) => `${l.name} ${l.qty}`)).toEqual(['卵 1 個']);
+    expect(find(NW, '卵').qty).toBe('2 個');
+    expect(find(NW, '三つ葉').qty).toBe('少々');
+  });
+
+  it('取り消すと次の週の行が消えて今週の買う物に戻る。次の週の行を消しても戻る', () => {
+    moveToNextWeek(W, find(W, '鶏もも肉'));
+    undoMoveToNextWeek(shop(W).movedLines[0]);
+    expect(shop(W).movedLines).toEqual([]);
+    expect(find(W, '鶏もも肉').qty).toBe('300 g');
+    expect(shop(NW).groups.flatMap((g) => g.lines)).toEqual([]);
+    const id = moveToNextWeek(W, find(W, '玉ねぎ'));
+    removeExtra(id);
+    expect(shop(W).movedLines).toEqual([]);
+    expect(find(W, '玉ねぎ').qty).toBe('1/2 個');
+  });
+
+  it('手で追加した物も回せる', () => {
+    addExtra(W, { name: 'おしりふき', qty: '2', unit: '個', section: '日用品', ingredient_id: '' });
+    moveToNextWeek(W, find(W, 'おしりふき'));
+    expect(shop(W).movedLines.map((l) => l.name)).toEqual(['おしりふき']);
+    expect(find(NW, 'おしりふき').qty).toBe('2 個');
   });
 });
 

@@ -1,5 +1,6 @@
 // 画面から呼ぶ編集操作。どれも store の「未保存の変更」に積むだけで、保存は別。
 
+import { addDays } from './dates';
 import { newId } from './ids';
 import { customKey, dinnerDefault, sameDish, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, type Line } from './shopping';
@@ -245,6 +246,41 @@ export function setHave(week: string, line: Line, have: string) {
   upsert('checks', { ...cur, key: line.haveKey, week, ingredient_id: ingredientId, unit, checked, have: have.trim() });
 }
 
+/**
+ * 買えなかった物を次の週へ回す（§5.16）。次の週のリストに手で追加の行（from_week 付き）を作り、
+ * 今週の行には回した先の id を checks.moved に持つ（今週の残りの数から外れる）。
+ */
+export function moveToNextWeek(week: string, line: Line): string {
+  const id = newId('ext');
+  batch(() => {
+    upsert('extras', {
+      id,
+      week: addDays(week, 7),
+      name: line.name,
+      qty: line.carry.qty,
+      unit: line.carry.unit,
+      section: line.section,
+      ingredient_id: line.kind === 'extra' ? (line.extra?.ingredient_id ?? '') : line.kind === 'auto' ? line.ingredient_id : '',
+      checked: 'FALSE',
+      from_week: week,
+    });
+    const cur = data().checks.find((c) => c.key === line.haveKey);
+    const ingredientId = line.kind === 'extra' ? line.extra!.id : line.ingredient_id;
+    const unit = line.kind === 'auto' ? line.unit : '';
+    upsert('checks', { ...cur, key: line.haveKey, week, ingredient_id: ingredientId, unit, checked: cur?.checked === 'SKIP' ? 'FALSE' : (cur?.checked ?? 'FALSE'), moved: id });
+  });
+  return id;
+}
+
+/** 次の週へ回したのを取り消す：次の週の行を消し、今週の買う物に戻す */
+export function undoMoveToNextWeek(line: Line) {
+  batch(() => {
+    if (line.moved) removeExtra(line.moved);
+    const cur = data().checks.find((c) => c.key === line.haveKey);
+    if (cur) upsert('checks', { ...cur, moved: '' });
+  });
+}
+
 export function setRegulars(list: Regular[]) {
   setSetting('regulars', list.length ? JSON.stringify(list) : null);
 }
@@ -263,6 +299,8 @@ export function removeExtra(id: string) {
     remove('extras', id);
     // 家にある分の行も消す
     if (x && data().checks.some((c) => c.key === checkKey(x.week, id, ''))) remove('checks', checkKey(x.week, id, ''));
+    // 前の週から回してきた物を消したら、前の週の行は買う物に戻す
+    for (const c of data().checks.filter((c) => c.moved === id)) upsert('checks', { ...c, moved: '' });
   });
 }
 
