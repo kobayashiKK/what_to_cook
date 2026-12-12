@@ -117,7 +117,11 @@ export function slotEntries(data: Data, date: string, slot: Slot): SlotEntry[] {
         note: m.note ?? '',
       }),
     );
-  if (slot === 'dinner' && !isDinnerCustom(data, date) && !rows.some((e) => e.eatout)) return [...dinnerDefault(data).map(defaultEntry), ...rows];
+  if (slot === 'dinner' && !isDinnerCustom(data, date) && !rows.some((e) => e.eatout)) {
+    // 同じ料理（ごはんなど）をもう手で置いてあれば、いつもの夕食の分は出さない（二重にしない）
+    const defs = dinnerDefault(data).filter((b) => !rows.some((e) => !e.leftover && e.dish_id === b.dish_id));
+    return [...defs.map(defaultEntry), ...rows];
+  }
   return rows;
 }
 

@@ -382,6 +382,16 @@ describe('いつもの夕食（ごはん）', () => {
     expect(slotEntries(store.getState().data, D, 'lunch')).toEqual([]);
   });
 
+  it('ごはんをもう手で置いてある夕食には、いつもの夕食のごはんを足さない（買い物も 1 回分）', () => {
+    useAutoRice();
+    addMeal(D, 'dinner', 'd_oyako', 1);
+    addMeal(D, 'dinner', 'd_rice', 1);
+    expect(dinner(D)).toEqual(['d_oyako', 'd_rice']);
+    // 残り物のごはんは別（いつもの夕食は入る）
+    addMeal('2026-12-15', 'dinner', 'd_rice', 1, { leftover: true });
+    expect(dinner('2026-12-15')).toEqual(['d_rice*', 'd_rice']);
+  });
+
   it('外食の日はごはんを出さない。冷凍食品の日は出す', () => {
     useAutoRice();
     addEatout(D, 'dinner', '');
