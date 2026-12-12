@@ -177,7 +177,10 @@ function GroupView({ g, week, onOpen }: { g: Group; week: string; onOpen: (l: Li
             <span className="nm" onClick={() => onOpen(l)}>
               {l.name}
               {l.kind === 'extra' &&
-                (l.carried ? (
+                // 数えない売り場は毎週引き継ぐのがふつうなので「先週から」は出さない
+                (g.optional ? (
+                  <span className="hand">手</span>
+                ) : l.carried ? (
                   <span className="hand carried">{carriedLabel(l.carried, week)}</span>
                 ) : l.extra?.from_week ? (
                   <span className="hand carried">先週から</span>
