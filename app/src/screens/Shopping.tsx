@@ -64,16 +64,11 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
         </div>
       )}
 
-      {list.groups.map((g, i) => (
-        <div key={g.section}>
-          {g.optional && !list.groups[i - 1]?.optional && (
-            <div className="divider">
-              <span>ここから下は残りに数えない</span>
-            </div>
-          )}
-          <GroupView g={g} week={week} onOpen={setOpen} />
-        </div>
-      ))}
+      {list.groups
+        .filter((g) => !g.optional)
+        .map((g) => (
+          <GroupView key={g.section} g={g} week={week} onOpen={setOpen} />
+        ))}
       {!list.groups.length && !list.haveLines.length && <p className="empty">この週の買い物はまだありません。<br />献立に料理を置くと、材料がここに出ます。</p>}
 
       {list.haveLines.length > 0 && (
@@ -97,6 +92,17 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
           </div>
         </>
       )}
+
+      {list.groups.some((g) => g.optional) && (
+        <div className="divider">
+          <span>ここから下は残りに数えない</span>
+        </div>
+      )}
+      {list.groups
+        .filter((g) => g.optional)
+        .map((g) => (
+          <GroupView key={g.section} g={g} week={week} onOpen={setOpen} />
+        ))}
 
       {openLine && (
         <LineSheet
