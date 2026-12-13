@@ -323,6 +323,15 @@ export interface ItemDraft {
   unit: string;
 }
 
+/** 並びの i 番目を step（-1 = 上へ、1 = 下へ）だけ動かした新しい配列。端からははみ出さない（料理の材料の並べ替え） */
+export function moveItem<T>(list: T[], i: number, step: -1 | 1): T[] {
+  const j = i + step;
+  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return list;
+  const next = [...list];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
 /** 料理と材料をまとめて保存（未保存の変更に積む）。新しい料理なら id を作って返す */
 export function saveDish(dish: Omit<Dish, 'id'> & { id?: string }, items: ItemDraft[]): string {
   const id = dish.id ?? newId('dsh');

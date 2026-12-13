@@ -129,8 +129,11 @@ main.content { flex: 1; padding: 12px 12px calc(84px + var(--safe-bottom)); }
 .input { width: 100%; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 16px; display: block; }
 select.input { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, #999 50%), linear-gradient(135deg, #999 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; }
 textarea.input { min-height: 60px; resize: vertical; }
-.ing { display: grid; grid-template-columns: 1fr 70px 62px 28px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ing { display: grid; grid-template-columns: 26px 1fr 64px 56px 24px; gap: 6px; margin-bottom: 6px; align-items: center; }
 .ing .namebtn { text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 40px; }
+.ing .ord { display: flex; flex-direction: column; gap: 2px; }
+.ing .ord button { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 6px; font-size: 10px; line-height: 1; height: 19px; padding: 0; }
+.ing .ord button:disabled { color: #d6d1c6; }
 .ing .x { border: none; background: none; color: #bbb; font-size: 16px; padding: 0; }
 .seas { font-size: 10px; color: var(--sub); margin-left: 4px; }
 .link { color: var(--blue); font-size: 13px; word-break: break-all; }

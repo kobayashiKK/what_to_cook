@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { Dialog } from '../components/Sheet';
-import { deleteOrArchiveDish, saveDish, type ItemDraft } from '../lib/actions';
+import { deleteOrArchiveDish, moveItem, saveDish, type ItemDraft } from '../lib/actions';
 import { dishInUse } from '../lib/model';
 import { upsert, useStore } from '../lib/store';
 import { isTrue } from '../lib/types';
@@ -72,6 +72,14 @@ export function DishEdit({ id, onDone }: { id: string | null; onDone: () => void
             const g = ing(it.ingredient_id);
             return (
               <div className="ing" key={it.id ?? `new${i}`}>
+                <span className="ord">
+                  <button aria-label="上へ" disabled={i === 0} onClick={() => setItems(moveItem(items, i, -1))}>
+                    ▲
+                  </button>
+                  <button aria-label="下へ" disabled={i === items.length - 1} onClick={() => setItems(moveItem(items, i, 1))}>
+                    ▼
+                  </button>
+                </span>
                 <button className="input namebtn" onClick={() => setPicking(i)}>
                   {g?.name ?? '（食材を選ぶ）'}
                   {g && isTrue(g.seasoning) && <span className="seas">調味料</span>}

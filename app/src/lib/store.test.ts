@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
 import { recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
@@ -494,6 +494,23 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('材料の並べ替え', () => {
+  it('上下に動かして保存すると、その順で sort が振り直され、レシピもその順で出る', () => {
+    expect(moveItem(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c']);
+    const d = store.getState().data;
+    const dish = d.dishes.find((x) => x.id === 'd_oyako')!;
+    const items = d.dish_items.filter((i) => i.dish_id === 'd_oyako').sort((a, b) => Number(a.sort) - Number(b.sort));
+    // 卵（3 番目）を一番上へ
+    const moved = moveItem(moveItem(items, 2, -1), 1, -1);
+    saveDish(dish, moved);
+    expect(recipeLines(store.getState().data, 'd_oyako', 1).map((l) => l.name)).toEqual(['卵', '鶏もも肉', '玉ねぎ', '三つ葉', 'しょうゆ']);
+    const rows = store.getState().data.dish_items.filter((i) => i.dish_id === 'd_oyako');
+    expect(rows.length).toBe(items.length);
   });
 });
 
