@@ -64,11 +64,6 @@ export function App() {
     <div className="app">
       <header className="hdr">
         <h1>{title}</h1>
-        {tab === 'wish' && (
-          <button className="btn" onClick={() => setWishAdding(true)}>
-            ＋ 追加
-          </button>
-        )}
         {tab === 'shop' && (
           <button className="btn" onClick={() => setShopAdding(true)}>
             ＋ 手で追加

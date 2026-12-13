@@ -214,3 +214,8 @@ textarea.input { min-height: 60px; resize: vertical; }
 .item.moved .nm { color: var(--sub); }
 .box.movedbox { border: none; background: none; font-size: 15px; display: flex; align-items: center; justify-content: center; }
 .hand.carried { background: #fdeee4; color: #8a4b22; }
+
+/* 食べたいもの：右下の追加ボタン（タブのすぐ上、アプリの幅の中に収める） */
+.fab { position: fixed; z-index: 11; right: max(18px, calc((100vw - 520px) / 2 + 18px)); bottom: calc(76px + var(--safe-bottom)); width: 60px; height: 60px; border-radius: 30px; border: none; background: var(--accent); color: #fff; font-size: 32px; font-weight: 700; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+.fab:active { transform: scale(.94); }
+.fab-space { height: 72px; }

@@ -48,7 +48,7 @@ export function Wishes({ week, adding, setAdding, openDish }: { week: string; ad
           ))}
         </div>
       ) : (
-        <p className="empty">食べたいものはありません。右上の「＋ 追加」から書けます。</p>
+        <p className="empty">食べたいものはありません。右下の「＋」から書けます。</p>
       )}
 
       {planned.length > 0 && (
@@ -96,6 +96,14 @@ export function Wishes({ week, adding, setAdding, openDish }: { week: string; ad
         />
       )}
       {assigning && <AssignSheet wish={assigning} name={dishName(assigning.dish_id)} initialWeek={week} onClose={() => setAssigning(null)} />}
+
+      {/* 追加は親指の届く右下の丸ボタンで。最後の行が隠れないよう下に余白を取る。シートが出ている間は隠す */}
+      <div className="fab-space" />
+      {!adding && !selected && !assigning && (
+        <button className="fab" aria-label="食べたいものを追加" onClick={() => setAdding(true)}>
+          ＋
+        </button>
+      )}
     </>
   );
 }
