@@ -39,7 +39,7 @@ export interface State {
  * 保存のときに競合を判定しない（設計書 §6.3）。自動では保存しない。
  */
 const NO_CONFLICT_SHEETS: SheetName[] = ['checks', 'extras'];
-export const isLastWriteWins = (p: Pending) => NO_CONFLICT_SHEETS.includes(p.sheet) || (p.sheet === 'settings' && p.key.startsWith('next_sat:'));
+export const isLastWriteWins = (p: Pending) => NO_CONFLICT_SHEETS.includes(p.sheet) || (p.sheet === 'settings' && (p.key.startsWith('next_sat:') || p.key.startsWith('shop_done:')));
 
 const LS_CONN = 'wtc_conn';
 const LS_CACHE = 'wtc_cache';

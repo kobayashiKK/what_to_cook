@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { setShopDone, moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
+import { isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
+import { describePending } from './pending';
 
 const D = '2026-12-14';
 
@@ -494,6 +495,19 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('買い物の完了', () => {
+  it('完了にすると設定 shop_done:週 が TRUE になり、取り消すと消える。競合判定はしない', () => {
+    setShopDone('2026-12-12', true);
+    expect(isShopDone(store.getState().data, '2026-12-12')).toBe(true);
+    expect(isShopDone(store.getState().data, '2026-12-19')).toBe(false);
+    const p = Object.values(store.getState().pending).find((x) => x.key === 'shop_done:2026-12-12')!;
+    expect(store.isLastWriteWins(p)).toBe(true);
+    expect(describePending(p, store.getState().data, store.getState().server)).toContain('買い物完了');
+    setShopDone('2026-12-12', false);
+    expect(isShopDone(store.getState().data, '2026-12-12')).toBe(false);
   });
 });
 

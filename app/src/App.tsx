@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dialog, Sheet } from './components/Sheet';
 import { addDays, defaultWeek } from './lib/dates';
 import { describePending } from './lib/pending';
+import { isShopDone } from './lib/model';
 import { discardPending, dismissError, ensureRange, getState, reload, resolveByOverwrite, resolveByReload, save, useStore } from './lib/store';
 import { DishEdit } from './screens/DishEdit';
 import { Dishes } from './screens/Dishes';
@@ -48,6 +49,15 @@ export function App() {
   useEffect(() => {
     void ensureRange(week, addDays(week, 7));
   }, [week, s.range]);
+
+  // 買い物タブを開いたとき（起動時も）、今の週の買い物が完了済みなら次の週を出す。
+  // 開いたあとに自分で今の週へ戻したときは動かさない（タブと完了の状態が変わったときだけ見る）
+  const cur = defaultWeek();
+  const curDone = isShopDone(s.data, cur);
+  useEffect(() => {
+    if (tab === 'shop' && curDone && week === cur) setWeek(addDays(cur, 7));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, curDone]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addExtra, moveToNextWeek, removeExtra, setHave, stopCarry, undoMoveToNextWeek, setNextSat, toggleLine, updateExtra } from '../lib/actions';
+import { addExtra, moveToNextWeek, removeExtra, setHave, setShopDone, stopCarry, undoMoveToNextWeek, setNextSat, toggleLine, updateExtra } from '../lib/actions';
 import { addDays, md, mdw, today, weekStart, weekdayLabel } from '../lib/dates';
 import { useWeekSwipe } from '../lib/useWeekSwipe';
-import { includesNextSat, optionalSections, sections } from '../lib/model';
+import { includesNextSat, isShopDone, optionalSections, sections } from '../lib/model';
 import { buildShopping, CARRY_WEEKS, type Group, type Line } from '../lib/shopping';
 import { parseQty } from '../lib/qty';
 import { ensureRange, refreshSheets, useStore } from '../lib/store';
+import { Dialog } from '../components/Sheet';
 import { OTHER_SECTION, SLOT_NAME, type Extra } from '../lib/types';
 
 const POLL_MS = 30000;
@@ -28,6 +29,14 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
     void ensureRange(addDays(week, -7 * CARRY_WEEKS), addDays(week, 6));
   }, [week]);
   const optional = optionalSections(data);
+  const done = isShopDone(data, week);
+  const [confirmDone, setConfirmDone] = useState(false);
+  // 買い物を終えたら完了にして、次の週のリストを出す
+  const finish = () => {
+    setShopDone(week, true);
+    setConfirmDone(false);
+    swipe.go(1);
+  };
   // 左右スワイプで週を移る（献立と同じ）
   const swipe = useWeekSwipe(week, setWeek);
 
@@ -46,6 +55,14 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
     <>
       <WeekBar week={week} home={weekStart(today())} onChange={(w) => swipe.go(w > week ? 1 : -1, w)} suffix=" の週" />
       <div {...swipe.props} key={week}>
+      {done && (
+        <div className="card donebox">
+          <span>✅ この週の買い物は完了しました</span>
+          <button className="btn" onClick={() => setShopDone(week, false)}>
+            取り消す
+          </button>
+        </div>
+      )}
       <div className="card">
         <div className="toggle">
           <span>
@@ -135,7 +152,29 @@ export function Shopping({ week, setWeek, adding, setAdding, openSettings }: { w
         .map((g) => (
           <GroupView key={g.section} g={g} week={week} onOpen={setOpen} />
         ))}
+
+      {!done && list.total > 0 && (
+        <button className="btn primary block finish" onClick={() => (list.remaining > 0 ? setConfirmDone(true) : finish())}>
+          ✓ この週の買い物を完了
+        </button>
+      )}
       </div>
+
+      {confirmDone && (
+        <Dialog title="買い物を完了しますか？">
+          <p className="note">
+            まだチェックの付いていない物が {list.remaining} 品あります。完了にしても、この週のリストには残ります（売っていなかった物は、行を開いて「買えなかった」で次の週へ回せます）。
+          </p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn block" onClick={() => setConfirmDone(false)}>
+              やめる
+            </button>
+            <button className="btn primary block" onClick={finish}>
+              完了して次の週へ
+            </button>
+          </div>
+        </Dialog>
+      )}
 
       {openLine && (
         <LineSheet

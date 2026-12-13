@@ -75,6 +75,12 @@ export function slotDefault(data: Data, slot: Slot): BreakfastItem[] {
 
 export const customKey = (date: string, slot: Slot = 'breakfast') => `${slot}_custom:${date}`;
 export const nextSatKey = (week: string) => `next_sat:${week}`;
+export const shopDoneKey = (week: string) => `shop_done:${week}`;
+
+/** その週の買い物を「完了」にしたか（買い物タブを開くと次の週を出す） */
+export function isShopDone(data: Data, week: string): boolean {
+  return isTrue(getSetting(data, shopDoneKey(week)));
+}
 
 export function isBreakfastCustom(data: Data, date: string): boolean {
   return isTrue(getSetting(data, customKey(date)));
