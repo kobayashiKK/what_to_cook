@@ -16,7 +16,7 @@
 - 冷凍食品の仮置き：`meals.frozen = 'TRUE'`、`dish_id` は空、メモは `note`。買い物リストでは `FROZEN_ID` の 1 行（「冷凍食品 n 食分」）。
 - 買えなかった物：`moveToNextWeek` が次の週の `extras`（`from_week` 付き）を作り、今週の checks 行（`haveKey`）の `moved` にその id。`shopping.ts` が `movedLines` に分け、品数に数えない。
 - 数えない売り場の手で追加した物：チェックなしなら次の週以降にも出す（`shopping.ts` の `carriedExtras`、`CARRY_WEEKS` 週まで）。行は書かず表示で計算。引き継いだ週のチェック等は `週|extra.id|` の checks 行、「もう探さない」は `moved = 'STOP'`。
-- 買い物の完了：設定 `shop_done:週`。買い物タブを開いたとき今の週が完了済みなら次の週を出す（`App.tsx`）。
+- 買い物の完了：設定 `shop_done:週`。買い物タブを開いたとき今の週が完了済みなら次の週を出す（`App.tsx`）。献立の週（`week`）と買い物の週（`shopWeek`）は別。
 - 家にある分：`checks.have`（`'ALL'` か数字）。`shopping.ts` が買う側と `haveLines` に分ける。手で追加した物は `週|extra.id|` の checks 行。古い `checked = 'SKIP'` は全部家にあると読む。
 - `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
 

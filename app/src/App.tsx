@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, Sheet } from './components/Sheet';
 import { addDays, defaultWeek } from './lib/dates';
 import { describePending } from './lib/pending';
@@ -27,7 +27,9 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 export function App() {
   const s = useStore();
   const [tab, setTab] = useState<Tab>('shop');
+  // 献立（と食べたいもの）の週と買い物の週は別に持つ。買い物を完了して次の週へ移っても、献立は今の週のまま
   const [week, setWeek] = useState(defaultWeek);
+  const [shopWeek, setShopWeek] = useState(defaultWeek);
   const [page, setPage] = useState<Page>(null);
   const [shopAdding, setShopAdding] = useState(false);
   const [wishAdding, setWishAdding] = useState(false);
@@ -48,14 +50,31 @@ export function App() {
   // 表示する週（と次の土曜）が読込範囲の外なら読み足す
   useEffect(() => {
     void ensureRange(week, addDays(week, 7));
-  }, [week, s.range]);
+    void ensureRange(shopWeek, addDays(shopWeek, 7));
+  }, [week, shopWeek, s.range]);
+
+  // 開いたままでも、週が替わったら（前面に戻ったとき）今の週を見ていた方は新しい週にする
+  const curRef = useRef(defaultWeek());
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      const old = curRef.current;
+      const now = defaultWeek();
+      if (now === old) return;
+      curRef.current = now;
+      setWeek((w) => (w === old ? now : w));
+      setShopWeek((w) => (w === old ? now : w));
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   // 買い物タブを開いたとき（起動時も）、今の週の買い物が完了済みなら次の週を出す。
   // 開いたあとに自分で今の週へ戻したときは動かさない（タブと完了の状態が変わったときだけ見る）
   const cur = defaultWeek();
   const curDone = isShopDone(s.data, cur);
   useEffect(() => {
-    if (tab === 'shop' && curDone && week === cur) setWeek(addDays(cur, 7));
+    if (tab === 'shop' && curDone && shopWeek === cur) setShopWeek(addDays(cur, 7));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, curDone]);
 
@@ -115,7 +134,7 @@ export function App() {
       <main className="content">
         {tab === 'week' && <Week week={week} setWeek={setWeek} openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'wish' && <Wishes week={week} adding={wishAdding} setAdding={setWishAdding} openDish={(id) => setPage({ kind: 'dish', id })} />}
-        {tab === 'shop' && <Shopping week={week} setWeek={setWeek} adding={shopAdding} setAdding={setShopAdding} openSettings={() => setTab('settings')} />}
+        {tab === 'shop' && <Shopping week={shopWeek} setWeek={setShopWeek} adding={shopAdding} setAdding={setShopAdding} openSettings={() => setTab('settings')} />}
         {tab === 'dishes' && <Dishes openDish={(id) => setPage({ kind: 'dish', id })} />}
         {tab === 'settings' && <Settings openIngredients={() => setPage({ kind: 'ingredients' })} />}
       </main>
