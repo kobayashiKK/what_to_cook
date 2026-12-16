@@ -2,7 +2,7 @@
 
 import { addDays } from './dates';
 import { newId } from './ids';
-import { customKey, dinnerDefault, sameDish, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, shopDoneKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
+import { customKey, dinnerDefault, sameDish, formatBreakfastDefault, isBreakfastCustom, isDinnerCustom, nextSatKey, shopDoneKey, dayNoteKey, planDinnerShift, slotEntries, type BreakfastItem, type Regular } from './model';
 import { checkKey, STOP, type Line } from './shopping';
 import { batch, getState, remove, setSetting, upsert } from './store';
 import type { Dish, DishItem, Extra, Ingredient, Meal, Slot, Wish } from './types';
@@ -205,6 +205,12 @@ export function setBreakfastDefault(items: BreakfastItem[]) {
 /** いつもの夕食を変える（空にすると '' を保存して、ごはんも入れない） */
 export function setDinnerDefault(items: BreakfastItem[]) {
   setSetting('dinner_default', formatBreakfastDefault(items));
+}
+
+/** 日付の横のひとことメモ。空にすると消す */
+export function setDayNote(date: string, text: string) {
+  const v = text.replace(/\s+/g, ' ').trim();
+  setSetting(dayNoteKey(date), v || null);
 }
 
 export function setShopDone(week: string, on: boolean) {

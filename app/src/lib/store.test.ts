@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setShopDone, moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
+import { setDayNote, setShopDone, moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
+import { dayNote, isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 import { describePending } from './pending';
@@ -495,6 +495,19 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('日付のメモ', () => {
+  it('書くと day_note:日付 に入り、空白はまとめ、空にすると消える。競合判定はしない', () => {
+    setDayNote('2026-12-14', '  在宅勤務\n（午後から） ');
+    expect(dayNote(store.getState().data, '2026-12-14')).toBe('在宅勤務 （午後から）');
+    expect(dayNote(store.getState().data, '2026-12-15')).toBe('');
+    const p = Object.values(store.getState().pending).find((x) => x.key === 'day_note:2026-12-14')!;
+    expect(store.isLastWriteWins(p)).toBe(true);
+    expect(describePending(p, store.getState().data, store.getState().server)).toContain('のメモ');
+    setDayNote('2026-12-14', ' ');
+    expect(dayNote(store.getState().data, '2026-12-14')).toBe('');
   });
 });
 

@@ -46,6 +46,7 @@ export function describePending(p: Pending, data: Data, server: Data): string {
     case 'settings':
       if (p.key.startsWith('breakfast_custom:')) what = `${mdw(p.key.slice(17))}の朝食を手で変更`;
       else if (p.key.startsWith('dinner_custom:')) what = `${mdw(p.key.slice(14))}の夕食を手で変更`;
+      else if (p.key.startsWith('day_note:')) what = `${mdw(p.key.slice(9))}のメモ`;
       else if (p.key.startsWith('shop_done:')) what = `${mdw(p.key.slice(10))}の週：買い物完了`;
       else if (p.key.startsWith('next_sat:')) what = `${mdw(p.key.slice(9))}の週：次の土曜分`;
       else if (p.key === 'breakfast_default') what = 'いつもの朝食';

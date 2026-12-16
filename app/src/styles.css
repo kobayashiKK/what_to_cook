@@ -59,6 +59,9 @@ main.content { flex: 1; padding: 12px 12px calc(84px + var(--safe-bottom)); }
 .day { background: var(--card); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); }
 .day.today { border: 2px solid var(--accent); }
 .day h3 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+.day h3 { min-width: 0; }
+.day h3 .daynote { flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 2px 0 2px 4px; font-size: 13px; font-weight: 400; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day h3 .daynote.empty { color: #c4beb2; font-size: 12px; }
 .day h3 .tag { font-size: 10px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; }
 .day.past { opacity: .75; }
 .sat { color: var(--blue); }

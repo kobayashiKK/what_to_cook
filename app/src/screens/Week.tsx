@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DishPicker } from '../components/DishPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { Sheet } from '../components/Sheet';
 import { WeekBar } from '../components/WeekBar';
-import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfast, restoreDinner, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
+import { addEatout, addFrozen, addMeal, removeMeal, setMealNote, restoreBreakfast, restoreDinner, setDayNote, setMealLeftover, setMealScale, shiftDinners } from '../lib/actions';
 import { Dialog } from '../components/Sheet';
 import { SlotPicker } from '../components/SlotPicker';
 import { Recipe } from '../components/Recipe';
 import { dayOfWeek, mdw, today, weekDates, weekStart } from '../lib/dates';
 import { useWeekSwipe } from '../lib/useWeekSwipe';
-import { breakfastDefault, dinnerDefault, sameDish, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
+import { dayNote, breakfastDefault, dinnerDefault, sameDish, isBreakfastCustom, isDinnerCustom, planDinnerShift, slotEntries, wishOfMeal } from '../lib/model';
 import { scaleLabel } from '../lib/qty';
 import { useStore } from '../lib/store';
 import { SLOT_LABEL, SLOT_NAME, SLOTS, type Slot } from '../lib/types';
@@ -37,6 +37,27 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
   const menuEntry = menu ? slotEntries(data, menu.date, menu.slot)[menu.index] : undefined;
   const menuDish = menuEntry ? data.dishes.find((d) => d.id === menuEntry.dish_id) : undefined;
 
+  const [noteDate, setNoteDate] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const openNote = (date: string) => {
+    setNoteText(dayNote(data, date));
+    setNoteDate(date);
+  };
+
+  // 開いたとき（と今日を含む週に移ったとき）は今日の欄までスクロールする。
+  // タブを替えたときの「先頭へ戻す」より後に動くよう、次の描画で行う
+  const thisWeek = week === weekStart(t);
+  useEffect(() => {
+    if (!thisWeek) return;
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>('.day.today');
+      if (!el) return;
+      const hdr = document.querySelector<HTMLElement>('.hdr')?.offsetHeight ?? 0;
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - hdr - 8) });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [thisWeek]);
+
   return (
     <>
       <WeekBar week={week} home={weekStart(t)} onChange={(w) => go(w > week ? 1 : -1, w)} />
@@ -49,6 +70,9 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
             <h3>
               <span className={dow === 6 ? 'sat' : dow === 0 ? 'sun' : ''}>{mdw(date)}</span>
               {date === t && <span className="tag">今日</span>}
+              <button className={`daynote${dayNote(data, date) ? '' : ' empty'}`} onClick={() => openNote(date)}>
+                {dayNote(data, date) || '＋ メモ'}
+              </button>
             </h3>
             {SLOTS.map((slot) => {
               const entries = slotEntries(data, date, slot);
@@ -299,6 +323,32 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
           <button className="btn block" style={{ marginTop: 12 }} onClick={() => setMenu(null)}>
             閉じる
           </button>
+        </Sheet>
+      )}
+      {noteDate && (
+        <Sheet title={`${mdw(noteDate)}のメモ`} onClose={() => setNoteDate(null)}>
+          <div className="field">
+            <input
+              className="input"
+              autoFocus
+              value={noteText}
+              placeholder="在宅勤務・飲み会 など"
+              onChange={(e) => setNoteText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) (setDayNote(noteDate, noteText), setNoteDate(null));
+              }}
+            />
+          </div>
+          <div className="row">
+            {dayNote(data, noteDate) && (
+              <button className="btn block" onClick={() => (setDayNote(noteDate, ''), setNoteDate(null))}>
+                消す
+              </button>
+            )}
+            <button className="btn primary block" onClick={() => (setDayNote(noteDate, noteText), setNoteDate(null))}>
+              決める
+            </button>
+          </div>
         </Sheet>
       )}
     </>
