@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { addDays, dayOfWeek, mdw, today, weekDates } from '../lib/dates';
+import { addDays, dayOfWeek, mdw, today, weekDates, weekStart } from '../lib/dates';
+import { useWeekSwipe } from '../lib/useWeekSwipe';
 import { slotEntries, type SlotEntry } from '../lib/model';
 import { ensureRange, useStore } from '../lib/store';
 import type { Data } from '../lib/types';
@@ -42,6 +43,8 @@ export function SlotPicker({
   onClose: () => void;
 }) {
   const [week, setWeek] = useState(initialWeek);
+  // 献立と同じく左右スワイプで週を移る
+  const swipe = useWeekSwipe(week, setWeek);
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [scale, setScale] = useState(1);
   const { data } = useStore();
@@ -53,7 +56,8 @@ export function SlotPicker({
   return (
     <Sheet title={title} onClose={onClose}>
       {note && <p className="note" style={{ marginTop: -4, marginBottom: 8 }}>{note}</p>}
-      <WeekBar week={week} onChange={setWeek} />
+      <WeekBar week={week} home={weekStart(today())} onChange={(w) => swipe.go(w > week ? 1 : -1, w)} />
+      <div {...swipe.props} key={week}>
       <div className="assign">
         {weekDates(week).map((date) => {
           const dow = dayOfWeek(date);
@@ -81,6 +85,7 @@ export function SlotPicker({
             </div>
           );
         })}
+      </div>
       </div>
       {target && (
         <p className="note picked">
