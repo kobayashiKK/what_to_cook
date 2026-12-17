@@ -58,6 +58,13 @@ export function Week({ week, setWeek, openDish }: { week: string; setWeek: (w: s
     return () => cancelAnimationFrame(id);
   }, [thisWeek]);
 
+  // ほかの週へ移ったら、その週の先頭（週の表示）から見せる
+  useEffect(() => {
+    if (thisWeek) return;
+    const id = requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+    return () => cancelAnimationFrame(id);
+  }, [week]);
+
   return (
     <>
       <WeekBar week={week} home={weekStart(t)} onChange={(w) => go(w > week ? 1 : -1, w)} />
