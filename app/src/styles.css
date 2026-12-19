@@ -229,3 +229,9 @@ textarea.input { min-height: 60px; resize: vertical; }
 /* 買い物：週の完了 */
 .finish { margin: 18px 0 8px; font-size: 16px; padding: 14px; }
 .card.donebox { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #e8f3e6; border-color: #cfe3ca; color: #2f5d2a; font-weight: 700; }
+
+/* 来週の夕食が未定のアラート */
+.banner.alert { border-bottom: 1px solid #f0dfa8; }
+.banner.alert .alert-go { flex: 1; text-align: left; border: none; background: none; color: inherit; font-size: 14px; font-weight: 700; padding: 2px 0; }
+.banner.alert .alert-go small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+.banner.alert .btn.ghost { color: #7a5a00; }

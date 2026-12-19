@@ -1,6 +1,6 @@
 // 画面をまたぐ計算：設定の読み出し、いつもの朝食、枠の中身。
 
-import { addDays, weekStart } from './dates';
+import { addDays, dayOfWeek, weekStart } from './dates';
 import { formatQty, parseQty, parseScale } from './qty';
 import { DEFAULT_SECTIONS, isTrue, type Data, type Meal, type Slot, type Wish } from './types';
 
@@ -168,6 +168,30 @@ export function ingredientInUse(data: Data, ingId: string): boolean {
 }
 
 /** 読込範囲：今週の 2 週前〜4 週後 */
+// ───────── 来週の夕食が未定のアラート ─────────
+
+/** アラートを出す日なら、見る週（次の土曜から）を返す。木曜・金曜だけ */
+export function dinnerAlertWeek(today: string): string | null {
+  const dow = dayOfWeek(today);
+  if (dow !== 4 && dow !== 5) return null;
+  return addDays(weekStart(today), 7);
+}
+
+/**
+ * その週（土〜金）で夕食が決まっていない日。
+ * 料理・外食・冷凍食品・残り物を 1 つでも置いた日は決まり。何も無い日と、いつもの夕食（ごはん）だけの日は未定。
+ */
+export function undecidedDinners(data: Data, week: string): string[] {
+  const def = dinnerDefault(data);
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  return dates.filter(
+    (date) =>
+      !slotEntries(data, date, 'dinner').some(
+        (e) => !e.isDefault && (e.eatout || e.frozen || e.leftover || !def.some((d) => sameDish(data, d.dish_id, e.dish_id))),
+      ),
+  );
+}
+
 export function rangeAround(week: string): { from: string; to: string } {
   return { from: addDays(week, -14), to: addDays(week, 7 * 5 - 1) };
 }

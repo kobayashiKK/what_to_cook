@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Sheet } from './components/Sheet';
-import { addDays, defaultWeek } from './lib/dates';
+import { addDays, defaultWeek, today, weekdayLabel } from './lib/dates';
 import { describePending } from './lib/pending';
-import { isShopDone } from './lib/model';
+import { dinnerAlertWeek, isShopDone, undecidedDinners } from './lib/model';
 import { discardPending, dismissError, ensureRange, getState, reload, resolveByOverwrite, resolveByReload, save, useStore } from './lib/store';
 import { DishEdit } from './screens/DishEdit';
 import { Dishes } from './screens/Dishes';
@@ -34,6 +34,11 @@ export function App() {
   const [shopAdding, setShopAdding] = useState(false);
   const [wishAdding, setWishAdding] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+  // 木・金に、来週（次の土曜から）の夕食が未定の日があれば献立・買い物の上に出す。✕ で開いている間は隠す
+  const [alertHidden, setAlertHidden] = useState(false);
+  const alertWeek = dinnerAlertWeek(today());
+  const alertLoaded = !!alertWeek && !!s.lastLoaded && !!s.range && s.range.from <= alertWeek && addDays(alertWeek, 6) <= s.range.to;
+  const undecided = alertWeek && alertLoaded ? undecidedDinners(s.data, alertWeek) : [];
   const pendingList = Object.values(s.pending);
 
   // 起動時に読み込み、アプリが前面に戻ったら（未保存が無ければ）読み直す
@@ -117,6 +122,17 @@ export function App() {
           <span>{s.error}</span>
           <button className="btn" onClick={dismissError}>
             閉じる
+          </button>
+        </div>
+      )}
+      {!alertHidden && undecided.length > 0 && (tab === 'week' || tab === 'shop') && (
+        <div className="banner warn alert">
+          <button className="alert-go" onClick={() => (setTab('week'), setWeek(alertWeek!))}>
+            ⚠️ 来週の夕食が {undecided.length} 日未定です
+            <small>{undecided.map((d) => weekdayLabel(d)).join('・')}　→ 献立を開く</small>
+          </button>
+          <button className="btn ghost" aria-label="アラートを閉じる" onClick={() => setAlertHidden(true)}>
+            ✕
           </button>
         </div>
       )}

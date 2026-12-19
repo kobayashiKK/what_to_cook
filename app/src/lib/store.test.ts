@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDayNote, setShopDone, moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { dayNote, isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
+import { dinnerAlertWeek, undecidedDinners, dayNote, isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 import { describePending } from './pending';
@@ -495,6 +495,26 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('来週の夕食が未定のアラート', () => {
+  it('木・金だけ、次の土曜からの週を見る', () => {
+    expect(dinnerAlertWeek('2027-01-06')).toBe(null); // 水
+    expect(dinnerAlertWeek('2027-01-07')).toBe('2027-01-09'); // 木
+    expect(dinnerAlertWeek('2027-01-08')).toBe('2027-01-09'); // 金
+    expect(dinnerAlertWeek('2027-01-09')).toBe(null); // 土
+  });
+  it('料理・外食・冷凍・残り物を置いた日は決まり。何も無い日、ごはんだけの日は未定', () => {
+    const W = '2027-01-09';
+    setDinnerDefault([{ dish_id: 'd_rice', scale: 1 }]);
+    addMeal(W, 'dinner', 'd_oyako', 1); // 土：料理
+    addEatout('2027-01-10', 'dinner', ''); // 日：外食
+    addFrozen('2027-01-11', 'dinner', ''); // 月：冷凍
+    addMeal('2027-01-12', 'dinner', 'd_oyako', 1, { leftover: true }); // 火：残り物
+    addMeal('2027-01-13', 'dinner', 'd_rice', 1); // 水：ごはんを手で置いただけ
+    addMeal('2027-01-14', 'lunch', 'd_oyako', 1); // 木：昼だけ（夕食は未定）
+    expect(undecidedDinners(store.getState().data, W)).toEqual(['2027-01-13', '2027-01-14', '2027-01-15']);
   });
 });
 
