@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDayNote, setShopDone, moveItem, saveDish, stopCarry, moveToNextWeek, undoMoveToNextWeek, removeExtra, addExtra, addEatout, addFrozen, addMeal, restoreDinner, setDinnerDefault, setMealNote, addWish, setEatoutPlace, removeMeal, removeWish, restoreBreakfast, setMealLeftover, setMealScale, setHave, setRegulars, setSections, shiftDinners, toggleLine, unplanWish } from './actions';
 import { demoHandle } from './demo';
 import { fixture } from './fixtures';
-import { dinnerAlertWeek, undecidedDinners, dayNote, isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
+import { startTab, dinnerAlertWeek, undecidedDinners, dayNote, isShopDone, recipeLines, dishInUse, lastUsed, optionalSections, sections, slotEntries, visibleWishes, wishStatus } from './model';
 import { buildShopping } from './shopping';
 import * as store from './store';
 import { describePending } from './pending';
@@ -495,6 +495,20 @@ describe('献立から見るレシピ', () => {
     const lines = recipeLines(store.getState().data, 'd_oyako', 2);
     expect(lines.map((l) => `${l.name} ${l.qty}${l.seasoning ? '（調）' : ''}`)).toEqual(['鶏もも肉 600 g', '玉ねぎ 1 個', '卵 6 個', '三つ葉 少々', 'しょうゆ 4 大さじ（調）']);
     expect(recipeLines(store.getState().data, 'd_none', 1)).toEqual([]);
+  });
+});
+
+describe('起動時のタブ', () => {
+  it('平日は献立、土日は買い物。土日でもその週の買い物を完了していれば献立', () => {
+    const d = () => store.getState().data;
+    expect(startTab(d(), '2026-12-16')).toBe('week'); // 水
+    expect(startTab(d(), '2026-12-18')).toBe('week'); // 金
+    expect(startTab(d(), '2026-12-19')).toBe('shop'); // 土
+    expect(startTab(d(), '2026-12-20')).toBe('shop'); // 日
+    setShopDone('2026-12-19', true);
+    expect(startTab(d(), '2026-12-19')).toBe('week');
+    expect(startTab(d(), '2026-12-20')).toBe('week');
+    expect(startTab(d(), '2026-12-26')).toBe('shop'); // 次の土曜は次の週の買い物を見る
   });
 });
 

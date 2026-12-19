@@ -19,6 +19,7 @@
 - 買い物の完了：設定 `shop_done:週`。買い物タブを開いたとき今の週が完了済みなら次の週を出す（`App.tsx`）。献立の週（`week`）と買い物の週（`shopWeek`）は別。
 - 日付のメモ：設定 `day_note:日付`（`model.ts` の `dayNote`、`actions.ts` の `setDayNote`）。
 - 来週の夕食が未定のアラート：木・金だけ（`model.ts` の `dinnerAlertWeek`・`undecidedDinners`、表示は `App.tsx`）。ごはんだけの日は未定。
+- 起動時のタブ：平日は献立、土日は買い物（その週を完了済みなら献立）。`model.ts` の `startTab`。
 - 家にある分：`checks.have`（`'ALL'` か数字）。`shopping.ts` が買う側と `haveLines` に分ける。手で追加した物は `週|extra.id|` の checks 行。古い `checked = 'SKIP'` は全部家にあると読む。
 - `app/src/lib/demo.ts`：デモモードの疑似サーバー（シードは `SHEETS` と同じ列）。
 

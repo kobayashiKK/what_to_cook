@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog, Sheet } from './components/Sheet';
 import { addDays, defaultWeek, today, weekdayLabel } from './lib/dates';
 import { describePending } from './lib/pending';
-import { dinnerAlertWeek, isShopDone, undecidedDinners } from './lib/model';
+import { dinnerAlertWeek, isShopDone, startTab, undecidedDinners } from './lib/model';
 import { discardPending, dismissError, ensureRange, getState, reload, resolveByOverwrite, resolveByReload, save, useStore } from './lib/store';
 import { DishEdit } from './screens/DishEdit';
 import { Dishes } from './screens/Dishes';
@@ -26,7 +26,22 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 
 export function App() {
   const s = useStore();
-  const [tab, setTab] = useState<Tab>('shop');
+  // 起動時のタブ：土日は買い物（その週の買い物を完了していれば献立）、平日は献立（§3）。
+  // 手元の控えで決め、最初の読み込みが終わったら、まだタブを触っていなければ決め直す
+  const [tab, setTabState] = useState<Tab>(() => startTab(getState().data, today()));
+  const tabPicked = useRef(false);
+  const firstLoaded = useRef(getState().lastLoaded);
+  const setTab = (t: Tab) => {
+    tabPicked.current = true;
+    setTabState(t);
+  };
+  useEffect(() => {
+    // 最初の読み込みのときだけ（保存や読み直しのたびに勝手に替えない）
+    if (!s.lastLoaded || s.lastLoaded === firstLoaded.current || tabPicked.current) return;
+    tabPicked.current = true;
+    setTabState(startTab(s.data, today()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.lastLoaded]);
   // 献立（と食べたいもの）の週と買い物の週は別に持つ。買い物を完了して次の週へ移っても、献立は今の週のまま
   const [week, setWeek] = useState(defaultWeek);
   const [shopWeek, setShopWeek] = useState(defaultWeek);

@@ -168,6 +168,13 @@ export function ingredientInUse(data: Data, ingId: string): boolean {
 }
 
 /** 読込範囲：今週の 2 週前〜4 週後 */
+/** 起動時に開くタブ。土日は買い物（その週の買い物を完了していれば献立）、平日は献立 */
+export function startTab(data: Data, today: string): 'shop' | 'week' {
+  const dow = dayOfWeek(today);
+  if (dow !== 6 && dow !== 0) return 'week';
+  return isShopDone(data, weekStart(today)) ? 'week' : 'shop';
+}
+
 // ───────── 来週の夕食が未定のアラート ─────────
 
 /** アラートを出す日なら、見る週（次の土曜から）を返す。木曜・金曜だけ */
